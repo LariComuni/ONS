@@ -58,6 +58,10 @@ def test_excel_cp45_tem_uma_linha_por_ativo_e_hora_e_cenarios_lado_a_lado(recort
     assert parcial[6] == faltante[6] == "Sem dados"
     assert folha["J2"].number_format == "0.00%"
     assert folha["K2"].number_format == "0.00%"
+    for planilha in wb.worksheets:
+        assert all(celula.font.bold for celula in planilha[1])
+        assert all(celula.fill.patternType is None for linha in planilha for celula in linha)
+        assert not planilha["A2"].font.bold
     premissas = list(wb["Premissas"].values)
     assert premissas[0] == ("Cenário", "Pool de rateio", "Sub-cenário", "Regra da taxa de corte")
     assert [linha[2].split()[0] for linha in premissas[1:10]] == list(CENARIOS_CP45)
