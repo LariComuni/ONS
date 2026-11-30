@@ -177,19 +177,17 @@ def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codig
         "codigo": "Código",
         "cenario": "Cenário",
         "perimetro": "Rateio",
-        "geracao_esperada_gwh": "Geração esperada (GWh)",
         "curtailment_gwh": "Curtailment (GWh)",
-        "corte_pct": "Corte (%)",
-        "diferenca_atual_gwh": "Curtailment vs. Atual (GWh)",
-        "diferenca_atual_pp": "Taxa de corte vs. Atual (p.p.)",
     }
     if mensal:
         colunas = {"mes_rotulo": "Mês", **colunas}
+    else:
+        colunas["corte_pct"] = "Corte (%)"
 
     arquivo = Workbook(write_only=True)
     folha = arquivo.create_sheet("Evolução mensal" if mensal else "Comparação dos cenários")
     folha.freeze_panes = "A2"
-    larguras = ((14,) if mensal else ()) + (12, 44, 24, 25, 22, 14, 29, 30)
+    larguras = (14, 12, 44, 24, 22) if mensal else (12, 44, 24, 22, 14)
     _cabecalho(folha, colunas.values(), larguras, len(base) + 1)
     for valores in base[list(colunas)].itertuples(index=False, name=None):
         linha = []
@@ -208,9 +206,10 @@ def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codig
     codigos = [c for c in CENARIOS_CP45 if c in codigos_presentes]
     notas = [
         ("Filtros do gráfico", f"{escopo}: {selecao}", "Período aplicado", periodo),
-        ("Métrica exibida", metrica, "", "A planilha também registra a outra métrica e as diferenças em relação ao cenário Atual."),
+        ("Métrica exibida", metrica, "", "A planilha contém apenas Curtailment (GWh)." if mensal
+         else "A planilha contém Curtailment (GWh) e Corte (%)."),
         ("Leitura da planilha", "Uma linha por mês e cenário." if mensal else "Uma linha por cenário.",
-         "Corte (%)", "Curtailment dividido pela geração esperada no recorte. As diferenças são em GWh e pontos percentuais (p.p.)."),
+         "" if mensal else "Corte (%)", "" if mensal else "Curtailment dividido pela geração esperada no recorte."),
     ]
     _escrever_premissas(arquivo, [*_linhas_premissas(codigos, horario=False), *notas])
     buffer = BytesIO()
