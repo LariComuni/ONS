@@ -1,55 +1,25 @@
 """Panorama térmico do ONS e cruzamento descritivo com os cortes ENE."""
-from concurrent.futures import ThreadPoolExecutor
-from io import BytesIO
-
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import pyarrow.parquet as pq
-import requests
 import streamlit as st
 
+from .coleta_termicas import (
+    INSTANTE, SUBSISTEMA, SUBSISTEMAS, abrir_manifesto, ler_snapshot_mes,
+)
 from .leitura_parquet import INICIO_COBERTURA_UFV, carregar_periodo_parquet
 
 ONS = "https://dados.ons.org.br/dataset/geracao-termica-despacho-2"
-PREFIXO = ("https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/"
-           "geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_")
-INSTANTE = "din_instante"
-SUBSISTEMA = "id_subsistema"
-SUBSISTEMAS = ["N", "NE", "SE", "S"]
 REGIAO = {"N": "Norte", "NE": "Nordeste", "SE": "Sudeste/Centro-Oeste", "S": "Sul"}
 GERACAO = "Geração térmica verificada"
 FOM = "Despacho fora da ordem de mérito"
 CORTE = "Curtailment energético (ENE)"
 CORES = {GERACAO: "#2861a2", FOM: "#16a395", CORTE: "#e26d5a"}
-CAMPOS_TERMICOS = [INSTANTE, SUBSISTEMA, "cod_usinaplanejamento", "ceg", "nom_usina",
-                   "val_verifgeracao", "val_despfom"]
 
 
-def compactar_termicas(dados, periodo):
+def compactar_termicas(dados):
     """Mantém agregados por subsistema/hora e ranking por mês, nunca a base bruta."""
-    dados = dados.copy()
-    if "val_despfom" not in dados:
-        dados["val_despfom"] = np.nan
-    dados = dados[CAMPOS_TERMICOS]
-    dados[INSTANTE] = pd.to_datetime(dados[INSTANTE], errors="raise")
-    dados[SUBSISTEMA] = dados[SUBSISTEMA].astype("string").str.strip()
-    dados["nom_usina"] = dados["nom_usina"].astype("string").str.strip().replace("", pd.NA)
-    # O ONS publicou algumas usinas sem código de planejamento, mas com CEG.
-    ceg = dados["ceg"].astype("string").str.strip().str.upper().replace({"": pd.NA, "-": pd.NA})
-    codigo = dados["cod_usinaplanejamento"].astype("string").str.strip().str.replace(r"\.0$", "", regex=True)
-    dados["_usina_id"] = ("ONS:" + codigo.replace("", pd.NA)).fillna("CEG:" + ceg)
-    dados["_usina_id"] = dados["_usina_id"].fillna("NOME:" + dados["nom_usina"].str.upper())
-    if (dados.empty or dados[INSTANTE].isna().any()
-            or not dados[INSTANTE].eq(dados[INSTANTE].dt.floor("h")).all()
-            or not dados[INSTANTE].dt.to_period("M").eq(periodo).all()
-            or not dados[SUBSISTEMA].isin(SUBSISTEMAS).all()
-            or dados["_usina_id"].isna().any()
-            or dados.duplicated([INSTANTE, SUBSISTEMA, "_usina_id"]).any()):
-        raise ValueError("datas, usinas ou chaves horárias inconsistentes")
     dados = dados.rename(columns={"val_verifgeracao": GERACAO, "val_despfom": FOM})
-    for coluna in (GERACAO, FOM):
-        dados[coluna] = pd.to_numeric(dados[coluna], errors="coerce")
     # Não apresenta como total uma hora com um valor ausente entre as usinas publicadas.
     dados["_valido"] = np.isfinite(dados[GERACAO])
     dados["_fom_valido"] = np.isfinite(dados[FOM])
@@ -63,31 +33,19 @@ def compactar_termicas(dados, periodo):
     return horario, ute
 
 
-@st.cache_data(ttl=6 * 3600, max_entries=36, show_spinner=False)
-def ler_termicas_mes(ano, mes):
-    periodo = pd.Period(year=ano, month=mes, freq="M")
-    url = f"{PREFIXO}{ano}_{mes:02d}.parquet"
-    with requests.get(url, timeout=(5, 15)) as resposta:
-        resposta.raise_for_status()
-        arquivo = pq.ParquetFile(BytesIO(resposta.content))
-        colunas = [c for c in CAMPOS_TERMICOS if c != "val_despfom" or c in arquivo.schema.names]
-        dados = arquivo.read(columns=colunas).to_pandas()
-    return compactar_termicas(dados, periodo)
+@st.cache_data(max_entries=36, show_spinner=False)
+def ler_termicas_mes(competencia, snapshot, _manifesto):
+    # O hash do manifesto é a chave do cache; selecionar um período não usa rede.
+    return compactar_termicas(ler_snapshot_mes(competencia, _manifesto))
 
 
-def carregar_termicas(inicio, fim):
-    meses = list(pd.period_range(inicio, fim, freq="M"))
-
-    def ler(mes):
+def carregar_termicas(inicio, fim, manifesto, snapshot):
+    partes, indisponiveis = [], []
+    for competencia in pd.period_range(inicio, fim, freq="M"):
         try:
-            return ler_termicas_mes(mes.year, mes.month), None
-        except (requests.RequestException, OSError, ValueError, KeyError):
-            return None, mes
-
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        resultados = list(executor.map(ler, meses))
-    partes = [dados for dados, _ in resultados if dados is not None]
-    indisponiveis = [erro for _, erro in resultados if erro is not None]
+            partes.append(ler_termicas_mes(competencia, snapshot, manifesto))
+        except (OSError, ValueError, KeyError):
+            indisponiveis.append(competencia)
     if not partes:
         return pd.DataFrame(), pd.DataFrame(), indisponiveis
     return (pd.concat([p[0] for p in partes], ignore_index=True),
@@ -289,6 +247,20 @@ def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
         st.title("Térmicas")
         st.caption("Geração das usinas térmicas acompanhadas pelo ONS. "
                    f"Fonte: [Geração Térmica por Motivo de Despacho]({ONS}).")
+        try:
+            manifesto, snapshot_termico = abrir_manifesto()
+        except (OSError, ValueError):
+            st.warning("Snapshot térmico ainda não disponível ou inválido. Confira a coleta no GitHub Actions.")
+            return
+        if st.session_state.get("_snapshot_termicas") != snapshot_termico:
+            st.session_state.pop("term_resultado", None)
+            st.session_state["_snapshot_termicas"] = snapshot_termico
+        if not manifesto["files"]:
+            st.info("Nenhum mês térmico publicado ainda. Execute a coleta no GitHub Actions.")
+            return
+        atualizado = manifesto.get("updated_at")
+        if atualizado:
+            st.caption(f"Snapshot semanal do GitHub Actions · Atualizado em {pd.Timestamp(atualizado):%d/%m/%Y %H:%M} UTC.")
         anos = list(range(2024, min(ultimo_ano, 2026) + 1))
         ano_default = anos[-1]
         mes_default = ultimo_mes if ano_default == ultimo_ano else 12
@@ -308,8 +280,8 @@ def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
                 if inicio > fim:
                     st.warning("O mês inicial não pode ser posterior ao mês final.")
                 else:
-                    with st.spinner("Carregando o histórico térmico mensal do ONS…"):
-                        horario, usinas, faltantes = carregar_termicas(inicio, fim)
+                    with st.spinner("Lendo os Parquets térmicos publicados…"):
+                        horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
                     st.session_state["term_resultado"] = (inicio, fim, horario, usinas, faltantes)
         if "term_resultado" not in st.session_state:
             st.info("Selecione um período e clique em Aplicar.")
@@ -321,7 +293,7 @@ def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
                        + ", ".join(m.strftime("%m/%Y") for m in faltantes)
                        + ". Esses meses não foram tratados como zero.")
         if horario.empty:
-            st.info("Nenhuma hora térmica válida no período. Confira a disponibilidade no ONS e tente novamente.")
+            st.info("Nenhuma hora térmica válida no período. Confira o snapshot da coleta no GitHub Actions.")
             return
         visao = st.segmented_control("Visão", ["Panorama térmico", "Curtailment × térmicas"],
                                      default="Panorama térmico", required=True, key="term_visao")

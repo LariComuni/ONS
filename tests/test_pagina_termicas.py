@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from src import pagina_termicas as t
+from src.coleta_termicas import CAMPOS_TERMICOS, tratar_termicas
 
 
 def test_termicas_por_hora_sem_somar_componentes():
@@ -11,14 +12,14 @@ def test_termicas_por_hora_sem_somar_componentes():
         [hora, " NE ", 1, None, "A", 20.0, 3.0],
         [hora, "NE", None, "UTE.B", "B", 35.0, 7.0],
         [hora + pd.Timedelta(hours=1), "NE", None, "UTE.B", "B", None, 0.0],
-    ], columns=t.CAMPOS_TERMICOS)
-    agregado, _ = t.compactar_termicas(dados, mes)
+    ], columns=CAMPOS_TERMICOS)
+    agregado, _ = t.compactar_termicas(tratar_termicas(dados, mes))
     assert agregado[[t.GERACAO, t.FOM]].values.tolist() == [[55.0, 10.0]]
-    antigo, _ = t.compactar_termicas(dados.drop(columns="val_despfom"), mes)
+    antigo, _ = t.compactar_termicas(tratar_termicas(dados.drop(columns="val_despfom"), mes))
     assert antigo[t.FOM].isna().all()
     assert antigo[t.GERACAO].tolist() == [55.]
     with pytest.raises(ValueError, match="inconsistentes"):
-        t.compactar_termicas(pd.concat([dados, dados.iloc[[0]]]), mes)
+        tratar_termicas(pd.concat([dados, dados.iloc[[0]]]), mes)
 
 
 def test_corte_ene_dois_meios_periodos_mesmo_com_restricao_diferente():
