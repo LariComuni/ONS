@@ -7696,8 +7696,8 @@ def renderizar_pagina_cp45(
                     "cenario": "Cenário",
                     "curtailment_gwh": "Curtailment (GWh)",
                     "corte_pct": "Corte (%)",
-                    "diferenca_atual_gwh": "Diferença vs. atual (GWh)",
-                    "diferenca_atual_pp": "Diferença vs. atual (p.p.)",
+                    "diferenca_atual_gwh": "Curtailment vs. Atual (GWh)",
+                    "diferenca_atual_pp": "Taxa de corte vs. Atual (p.p.)",
                 }
             )
         )
@@ -7706,8 +7706,8 @@ def renderizar_pagina_cp45(
                 {
                     "Curtailment (GWh)": "{:,.2f}",
                     "Corte (%)": "{:,.2f}",
-                    "Diferença vs. atual (GWh)": "{:,.2f}",
-                    "Diferença vs. atual (p.p.)": "{:,.2f}",
+                    "Curtailment vs. Atual (GWh)": "{:,.2f}",
+                    "Taxa de corte vs. Atual (p.p.)": "{:,.2f}",
                 },
                 decimal=",",
                 thousands=".",
@@ -7719,6 +7719,7 @@ def renderizar_pagina_cp45(
             hide_index=True,
             width="stretch",
         )
+        st.caption("As duas colunas mostram a diferença em relação ao cenário Atual.")
     with st.container(border=True, key="card_exportacao_cp45"):
         texto_exportacao, acao_exportacao = st.columns([4, 1.4], vertical_alignment="center")
         with texto_exportacao:
