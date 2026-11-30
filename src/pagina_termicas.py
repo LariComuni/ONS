@@ -38,7 +38,7 @@ def compactar_termicas(dados, periodo):
     # O ONS publicou algumas usinas sem código de planejamento, mas com CEG.
     ceg = dados["ceg"].astype("string").str.strip().str.upper().replace({"": pd.NA, "-": pd.NA})
     codigo = dados["cod_usinaplanejamento"].astype("string").str.strip().str.replace(r"\.0$", "", regex=True)
-    dados["_usina_id"] = ("CEG:" + ceg).fillna("ONS:" + codigo.replace("", pd.NA))
+    dados["_usina_id"] = ("ONS:" + codigo.replace("", pd.NA)).fillna("CEG:" + ceg)
     dados["_usina_id"] = dados["_usina_id"].fillna("NOME:" + dados["nom_usina"].str.upper())
     if (dados.empty or dados[INSTANTE].isna().any()
             or not dados[INSTANTE].eq(dados[INSTANTE].dt.floor("h")).all()
