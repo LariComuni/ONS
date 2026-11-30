@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from .analise_cp45 import CENARIOS_CP45
@@ -88,8 +88,7 @@ def _cabecalho(folha, nomes, larguras, ultima_linha):
     for i, (nome, largura) in enumerate(zip(nomes, larguras, strict=True), start=1):
         folha.column_dimensions[get_column_letter(i)].width = largura
         celula = WriteOnlyCell(folha, value=nome)
-        celula.font = Font(bold=True, color="FFFFFF")
-        celula.fill = PatternFill("solid", fgColor="193B5A")
+        celula.font = Font(bold=True)
         celulas.append(celula)
     folha.append(celulas)
 
