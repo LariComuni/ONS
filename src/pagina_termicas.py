@@ -22,7 +22,7 @@ GERACAO = "Geração térmica verificada"
 FOM = "Despacho fora da ordem de mérito"
 CORTE = "Curtailment energético (ENE)"
 CORES = {GERACAO: "#2861a2", FOM: "#16a395", CORTE: "#e26d5a"}
-CAMPOS_TERMICOS = [INSTANTE, SUBSISTEMA, "cod_usinaplanejamento", "nom_usina",
+CAMPOS_TERMICOS = [INSTANTE, SUBSISTEMA, "cod_usinaplanejamento", "ceg", "nom_usina",
                    "val_verifgeracao", "val_despfom"]
 
 
@@ -34,13 +34,18 @@ def compactar_termicas(dados, periodo):
     dados = dados[CAMPOS_TERMICOS]
     dados[INSTANTE] = pd.to_datetime(dados[INSTANTE], errors="raise")
     dados[SUBSISTEMA] = dados[SUBSISTEMA].astype("string").str.strip()
-    dados["nom_usina"] = dados["nom_usina"].astype("string").str.strip()
+    dados["nom_usina"] = dados["nom_usina"].astype("string").str.strip().replace("", pd.NA)
+    # O ONS publicou algumas usinas sem código de planejamento, mas com CEG.
+    ceg = dados["ceg"].astype("string").str.strip().str.upper().replace({"": pd.NA, "-": pd.NA})
+    codigo = dados["cod_usinaplanejamento"].astype("string").str.strip().str.replace(r"\.0$", "", regex=True)
+    dados["_usina_id"] = ("CEG:" + ceg).fillna("ONS:" + codigo.replace("", pd.NA))
+    dados["_usina_id"] = dados["_usina_id"].fillna("NOME:" + dados["nom_usina"].str.upper())
     if (dados.empty or dados[INSTANTE].isna().any()
             or not dados[INSTANTE].eq(dados[INSTANTE].dt.floor("h")).all()
             or not dados[INSTANTE].dt.to_period("M").eq(periodo).all()
             or not dados[SUBSISTEMA].isin(SUBSISTEMAS).all()
-            or dados["cod_usinaplanejamento"].isna().any()
-            or dados.duplicated([INSTANTE, SUBSISTEMA, "cod_usinaplanejamento"]).any()):
+            or dados["_usina_id"].isna().any()
+            or dados.duplicated([INSTANTE, SUBSISTEMA, "_usina_id"]).any()):
         raise ValueError("datas, usinas ou chaves horárias inconsistentes")
     dados = dados.rename(columns={"val_verifgeracao": GERACAO, "val_despfom": FOM})
     for coluna in (GERACAO, FOM):
@@ -53,7 +58,7 @@ def compactar_termicas(dados, periodo):
     horario[FOM] = horario[FOM].where(grupos["_fom_valido"].all())
     horario = horario.loc[grupos["_valido"].all()].reset_index()
     ute = (dados[dados["_valido"] & dados["nom_usina"].notna()]
-           .groupby([SUBSISTEMA, "cod_usinaplanejamento", "nom_usina"], observed=True)
+           .groupby([SUBSISTEMA, "_usina_id", "nom_usina"], observed=True)
            [[GERACAO]].sum(min_count=1).reset_index())
     return horario, ute
 
@@ -188,7 +193,7 @@ def panorama(horario, usinas, inicio, fim):
         usinas = usinas[usinas[SUBSISTEMA].eq(selecionar)]
     # Ranking por usina no recorte: uma usina não deve repetir se o nome mudou.
     if not usinas.empty:
-        ranking = (usinas.groupby([SUBSISTEMA, "cod_usinaplanejamento"], observed=True)
+        ranking = (usinas.groupby([SUBSISTEMA, "_usina_id"], observed=True)
                    .agg(Usina=("nom_usina", "last"), energia=(GERACAO, "sum"))
                    .nlargest(10, "energia").reset_index())
         ranking["Geração (GWh)"] = ranking.pop("energia") / 1000
