@@ -243,46 +243,50 @@ def comparacao(horario, inicio, fim, snapshot):
 
 
 def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
+    try:
+        manifesto, snapshot_termico = abrir_manifesto()
+    except (OSError, ValueError):
+        st.warning("Snapshot térmico ainda não disponível ou inválido. Confira a coleta no GitHub Actions.")
+        return
+    if st.session_state.get("_snapshot_termicas") != snapshot_termico:
+        st.session_state.pop("term_resultado", None)
+        st.session_state["_snapshot_termicas"] = snapshot_termico
+    if not manifesto["files"]:
+        st.info("Nenhum mês térmico publicado ainda. Execute a coleta no GitHub Actions.")
+        return
+    anos = list(range(2024, min(ultimo_ano, 2026) + 1))
+    ano_default = anos[-1]
+    mes_default = ultimo_mes if ano_default == ultimo_ano else 12
+    meses = lambda ano: range(1, (ultimo_mes if ano == ultimo_ano else 12) + 1)
+    nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
+    fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
+    with st.container(border=True, key="filtros_termicas"):
+        a, b, c, d, e = st.columns([0.8, 1.3, 0.8, 1.3, 1.0], vertical_alignment="bottom")
+        ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
+        mi = b.selectbox("Mês inicial", meses(ai), index=min(mes_default, len(meses(ai)))-1,
+                         format_func=fmt, key="term_mes_i")
+        af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
+        mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
+        aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
+        status = st.empty()
+    if aplicar:
+        with status.container():
+            inicio = pd.Period(year=ai, month=mi, freq="M")
+            fim = pd.Period(year=af, month=mf, freq="M")
+            if inicio > fim:
+                st.warning("O mês inicial não pode ser posterior ao mês final.")
+            else:
+                with st.spinner("Lendo os Parquets térmicos publicados…"):
+                    horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
+                st.session_state["term_resultado"] = (inicio, fim, horario, usinas, faltantes)
+
     with st.container(key="pagina_termicas"):
         st.title("Térmicas")
         st.caption("Geração das usinas térmicas acompanhadas pelo ONS. "
                    f"Fonte: [Geração Térmica por Motivo de Despacho]({ONS}).")
-        try:
-            manifesto, snapshot_termico = abrir_manifesto()
-        except (OSError, ValueError):
-            st.warning("Snapshot térmico ainda não disponível ou inválido. Confira a coleta no GitHub Actions.")
-            return
-        if st.session_state.get("_snapshot_termicas") != snapshot_termico:
-            st.session_state.pop("term_resultado", None)
-            st.session_state["_snapshot_termicas"] = snapshot_termico
-        if not manifesto["files"]:
-            st.info("Nenhum mês térmico publicado ainda. Execute a coleta no GitHub Actions.")
-            return
         atualizado = manifesto.get("updated_at")
         if atualizado:
             st.caption(f"Snapshot semanal do GitHub Actions · Atualizado em {pd.Timestamp(atualizado):%d/%m/%Y %H:%M} UTC.")
-        anos = list(range(2024, min(ultimo_ano, 2026) + 1))
-        ano_default = anos[-1]
-        mes_default = ultimo_mes if ano_default == ultimo_ano else 12
-        meses = lambda ano: range(1, (ultimo_mes if ano == ultimo_ano else 12) + 1)
-        nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
-        fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
-        with st.container(border=True):
-            a, b, c, d, e = st.columns([0.9, 1.4, 0.9, 1.4, 0.8], vertical_alignment="bottom")
-            ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
-            mi = b.selectbox("Mês inicial", meses(ai), index=min(mes_default, len(meses(ai)))-1,
-                             format_func=fmt, key="term_mes_i")
-            af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
-            mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
-            if e.button("Aplicar", type="primary", width="stretch", key="term_aplicar"):
-                inicio = pd.Period(year=ai, month=mi, freq="M")
-                fim = pd.Period(year=af, month=mf, freq="M")
-                if inicio > fim:
-                    st.warning("O mês inicial não pode ser posterior ao mês final.")
-                else:
-                    with st.spinner("Lendo os Parquets térmicos publicados…"):
-                        horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
-                    st.session_state["term_resultado"] = (inicio, fim, horario, usinas, faltantes)
         if "term_resultado" not in st.session_state:
             st.info("Selecione um período e clique em Aplicar.")
             return
