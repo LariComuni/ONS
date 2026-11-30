@@ -58,7 +58,7 @@ from src.analise_cp45 import (
     preparar_analise_individual_cp45,
     preparar_analise_fonte_cp45,
 )
-from src.exportacao_cp45 import gerar_excel_horario_cp45
+from src.exportacao_cp45 import LIMITE_LINHAS_CP45, gerar_excel_horario_cp45
 from src.graficos_cp45 import (
     grafico_curtailment_cenarios_cp45,
     grafico_corte_cenarios_cp45,
@@ -1820,7 +1820,8 @@ st.markdown(
         .st-key-download_detalhado,
         .st-key-download_portfolio_elera,
         .st-key-download_ativo_elera,
-        .st-key-download_detalhado_elera {
+        .st-key-download_detalhado_elera,
+        .st-key-download_cp45 {
             display: flex;
             align-items: center;
             justify-content: flex-end;
@@ -1842,6 +1843,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"],
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"],
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] {
             display: flex;
             align-items: center;
@@ -1864,6 +1867,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button {
             position: relative;
         
@@ -1915,6 +1920,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:hover,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:hover,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button:hover {
             background-color: #6b9de8 !important;
         
@@ -1941,6 +1948,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:active,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:active,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button:active {
             background-color: #5d8ed7 !important;
             transform: translateY(0);
@@ -1961,6 +1970,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:focus-visible,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:focus-visible,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button:focus-visible {
             outline: 3px solid rgba(122, 170, 240, 0.35);
             outline-offset: 2px;
@@ -1999,6 +2010,10 @@ st.markdown(
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button p,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button span,
+        .st-key-download_cp45
+        div[data-testid="stDownloadButton"] button p,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button span {
             visibility: hidden;
         
@@ -2026,6 +2041,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button::before,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button::before,
+        .st-key-download_cp45
         div[data-testid="stDownloadButton"] button::before {
             content: "";
         
@@ -2329,7 +2346,8 @@ st.markdown(
 
         /* card de tabela completa download */
 
-        .st-key-card_exportacao_subsistemas {
+        .st-key-card_exportacao_subsistemas,
+        .st-key-card_exportacao_cp45 {
             width: min(1500px, calc(100vw - 3rem));
         
             margin-top: 0;
@@ -2351,6 +2369,8 @@ st.markdown(
         }
         
         .st-key-card_exportacao_subsistemas
+        div[data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-card_exportacao_cp45
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border: 0;
             box-shadow: none;
@@ -7700,46 +7720,68 @@ def renderizar_pagina_cp45(
             width="stretch",
         )
     with st.container(border=True, key="card_exportacao_cp45"):
-        st.html('<div class="titulo-card-grafico">Exportação horária por cenário</div>')
-        st.caption(
-            f"{escopo_cp45}: {selecao_cp45}. O Excel usa o período aplicado e tem uma aba "
-            "para cada cenário. Horas sem geração esperada positiva ficam sem percentual."
-        )
-        st.caption(
-            "Descolamento PLD: Sim, Não ou Sem dados dos quatro submercados. "
-            "O arquivo reproduz os cenários calculados no painel."
-        )
-        if st.button("Preparar Excel", key="cp45_preparar_excel"):
-            try:
-                with st.spinner("Preparando o Excel da CP45..."):
-                    df_pld, _ = carregar_pld_cp45_aplicacao()
-                    pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
-                    from src.analise_cp45 import filtrar_base_cp45, filtrar_base_fonte_cp45
+        texto_exportacao, acao_exportacao = st.columns([5, 1], vertical_alignment="center")
+        with texto_exportacao:
+            st.html(
+                '<div class="cabecalho-exportacao-subsistemas">'
+                '<div class="titulo-card-grafico">Exportação horária por cenário</div>'
+                '<div class="subtitulo-exportacao-subsistemas">'
+                'Uma linha por ativo, fonte, subsistema e hora. O Excel reúne os cenários '
+                'lado a lado e inclui a aba Premissas.</div></div>'
+            )
+            st.caption(f"{escopo_cp45}: {selecao_cp45}. Respeita o período aplicado.")
 
-                    filtro = filtrar_base_cp45 if escopo_cp45 == "Usina" else filtrar_base_fonte_cp45
-                    selecao = selecao_cp45 if escopo_cp45 == "Usina" else mapa_fontes[selecao_cp45]
-                    base_horaria = filtro(
-                        df_ativos_cenarios_cp45,
-                        filtros_cp45["ano_inicial"], filtros_cp45["mes_inicial"],
-                        filtros_cp45["ano_final"], filtros_cp45["mes_final"], selecao,
-                    )
-                    arquivo = gerar_excel_horario_cp45(base_horaria, pld_aberto)
-            except (ValueError, TypeError, KeyError, OSError) as erro:
-                st.warning("Não foi possível preparar o Excel da CP45.")
-                st.caption(str(erro))
-            else:
-                recorte = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
-                recorte = re.sub(r"[^a-zA-Z0-9]+", "_", recorte).strip("_")[:90].lower()
-                inicio = f"{filtros_cp45['ano_inicial']}-{filtros_cp45['mes_inicial']:02d}"
-                fim = f"{filtros_cp45['ano_final']}-{filtros_cp45['mes_final']:02d}"
-                st.download_button(
-                    "Baixar Excel",
-                    data=arquivo,
-                    file_name=f"SINmulator_CP45_{escopo_cp45.lower()}_{recorte}_{inicio}_{fim}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    on_click="ignore",
-                    key="cp45_baixar_excel",
+        periodo_exportacao = (
+            filtros_cp45["ano_inicial"], filtros_cp45["mes_inicial"],
+            filtros_cp45["ano_final"], filtros_cp45["mes_final"],
+        )
+        selecao = selecao_cp45 if escopo_cp45 == "Usina" else mapa_fontes[selecao_cp45]
+        if len(df_ativos_cenarios_cp45) > LIMITE_LINHAS_CP45:
+            chave = "ativo" if escopo_cp45 == "Usina" else "fonte"
+            mascara = df_ativos_cenarios_cp45[chave].astype("string").str.strip().eq(selecao)
+            if mascara.sum() > LIMITE_LINHAS_CP45:
+                meses = sorted(
+                    df_ativos_cenarios_cp45.loc[mascara, "din_instante"].dt.to_period("M").unique()
                 )
+                with texto_exportacao:
+                    st.caption(
+                        "O recorte completo excede o limite de uma aba do Excel. "
+                        "Escolha um mês para exportar, sem alterar os filtros do painel."
+                    )
+                    mes_excel = st.selectbox(
+                        "Mês para exportar", meses,
+                        format_func=lambda mes: mes.strftime("%m/%Y"),
+                        key="cp45_mes_exportacao",
+                    )
+                periodo_exportacao = (mes_excel.year, mes_excel.month) * 2
+
+        with acao_exportacao:
+            if st.button("Preparar Excel", key="cp45_preparar_excel"):
+                try:
+                    with st.spinner("Preparando o Excel da CP45..."):
+                        df_pld, _ = carregar_pld_cp45_aplicacao()
+                        pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
+                        from src.analise_cp45 import filtrar_base_cp45, filtrar_base_fonte_cp45
+
+                        filtro = filtrar_base_cp45 if escopo_cp45 == "Usina" else filtrar_base_fonte_cp45
+                        base_horaria = filtro(df_ativos_cenarios_cp45, *periodo_exportacao, selecao)
+                        arquivo = gerar_excel_horario_cp45(base_horaria, pld_aberto)
+                except (ValueError, TypeError, KeyError, OSError) as erro:
+                    st.warning("Não foi possível preparar o Excel da CP45.")
+                    st.caption(str(erro))
+                else:
+                    recorte = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
+                    recorte = re.sub(r"[^a-zA-Z0-9]+", "_", recorte).strip("_")[:90].lower()
+                    ano_i, mes_i, ano_f, mes_f = periodo_exportacao
+                    with st.container(key="download_cp45"):
+                        st.download_button(
+                            "Baixar", data=arquivo,
+                            file_name=(f"SINmulator_CP45_{escopo_cp45.lower()}_{recorte}_"
+                                       f"{ano_i}-{mes_i:02d}_{ano_f}-{mes_f:02d}.xlsx"),
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            help="Baixar os resultados horários da CP45 e as premissas",
+                            on_click="ignore", key="cp45_baixar_excel",
+                        )
 
     # ====================================================
     # CARD PREMISSAS
