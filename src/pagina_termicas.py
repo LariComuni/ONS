@@ -280,15 +280,12 @@ def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
                     horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
                 st.session_state["term_resultado"] = (inicio, fim, horario, usinas, faltantes)
 
+    st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
+
     with st.container(key="pagina_termicas"):
-        st.title("Térmicas")
         st.caption("Geração das usinas térmicas acompanhadas pelo ONS. "
                    f"Fonte: [Geração Térmica por Motivo de Despacho]({ONS}).")
-        atualizado = manifesto.get("updated_at")
-        if atualizado:
-            st.caption(f"Snapshot semanal do GitHub Actions · Atualizado em {pd.Timestamp(atualizado):%d/%m/%Y %H:%M} UTC.")
         if "term_resultado" not in st.session_state:
-            st.info("Selecione um período e clique em Aplicar.")
             return
         inicio, fim, horario, usinas, faltantes = st.session_state["term_resultado"]
         st.caption(f"Período aplicado: **{inicio:%m/%Y} a {fim:%m/%Y}**")
