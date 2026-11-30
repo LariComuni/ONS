@@ -621,8 +621,8 @@ st.markdown(
             font-weight: 600;
         }
         
-        /* Filtros da página CP45 */
-        .st-key-filtros_cp45 {
+        /* Filtros de período da CP45 e de Térmicas */
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas) {
             position: relative;
             z-index: 10;
         
@@ -647,7 +647,7 @@ st.markdown(
             box-sizing: border-box;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stVerticalBlockBorderWrapper"] {
             padding: 0;
             background: transparent;
@@ -655,14 +655,14 @@ st.markdown(
             box-shadow: none;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stSelectbox"] label {
             color: #334155;
             font-size: 0.78rem;
             font-weight: 600;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stButton"] button {
             min-height: 40px;
             border-radius: 9px;
