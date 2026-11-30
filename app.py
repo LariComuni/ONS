@@ -7597,20 +7597,18 @@ def renderizar_pagina_cp45(
         )
 
     with st.container(border=True, key="card_comparacao_cp45"):
-        (coluna_titulo,coluna_metrica) = st.columns([2.5, 1.2],vertical_alignment="center")
-
-        with coluna_titulo, st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            download_comparacao = st.container(key="download_cp45_comparacao", width="content")
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             st.html('<div class="titulo-card-grafico">Comparação dos cenários</div>', width="content")
-        with coluna_metrica:
-            metrica_cp45 = st.segmented_control(
-                "Métrica",
-                options=["Curtailment (GWh)","Corte (%)"],
-                default="Curtailment (GWh)",
-                key="cp45_metrica_comparacao",
-                label_visibility="collapsed",
-                selection_mode="single",
-            )
+            with st.container(horizontal=True, width="content", vertical_alignment="center", gap="small", wrap=False):
+                metrica_cp45 = st.segmented_control(
+                    "Métrica",
+                    options=["Curtailment (GWh)","Corte (%)"],
+                    default="Curtailment (GWh)",
+                    key="cp45_metrica_comparacao",
+                    label_visibility="collapsed",
+                    selection_mode="single",
+                )
+                download_comparacao = st.container(key="download_cp45_comparacao", width="content")
         with download_comparacao:
             botao_excel_grafico(
                 resumo_cenarios, "Comparação dos cenários", "comparacao", metrica_cp45 or "Corte (%)",
@@ -7623,9 +7621,9 @@ def renderizar_pagina_cp45(
         st.plotly_chart(fig,width="stretch",config={"displayModeBar": False})
 
     with st.container(border=True, key="card_mensal_cp45"):
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            download_mensal = st.container(key="download_cp45_mensal", width="content")
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             st.html('<div class="titulo-card-grafico">Evolução mensal</div>', width="content")
+            download_mensal = st.container(key="download_cp45_mensal", width="content")
 
         (coluna_cenario,coluna_rateio_mensal) = st.columns([3, 1.3])
         with coluna_cenario:
