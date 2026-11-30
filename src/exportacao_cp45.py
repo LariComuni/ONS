@@ -1,4 +1,4 @@
-"""Exportação horária dos resultados já calculados da CP45."""
+"""Exportação dos resultados já calculados da CP45."""
 from io import BytesIO
 
 import numpy as np
@@ -53,16 +53,18 @@ _PERIMETRO = {
 }
 
 
-def _linhas_premissas():
+def _linhas_premissas(codigos=CENARIOS_CP45, *, horario=True):
     yield ("Atual", "Sem rateio", "Atual observado",
            "Corte por razão energética (ENE) observado no ONS, dividido pela geração esperada do ativo.")
-    for codigo in CENARIOS_CP45:
+    for codigo in codigos:
         if codigo == "Atual":
             continue
         grupo, perimetro = codigo
         nome, pool, regra = _PREMISSAS[grupo]
         yield (nome, pool, f"{codigo} - {CENARIOS_CP45[codigo]['perimetro']}",
                f"{regra} {_PERIMETRO[perimetro]}")
+    if not horario:
+        return
     yield ("Leitura da planilha", "Uma linha por ativo, fonte, subsistema e hora.", "Corte (%)",
            "Curtailment do cenário em MWh dividido pela geração esperada do ativo naquela hora. "
            "Em branco quando a geração esperada não é positiva.")
@@ -143,18 +145,74 @@ def gerar_excel_horario_cp45(base_horaria, pld_aberto):
             linha.extend((percentual(corte), corte))
         folha.append(linha)
 
+    _escrever_premissas(arquivo, _linhas_premissas())
+    buffer = BytesIO()
+    arquivo.save(buffer)
+    return buffer.getvalue()
+
+
+def _escrever_premissas(arquivo, linhas):
     premissas = arquivo.create_sheet("Premissas")
     premissas.freeze_panes = "A2"
-    linhas = list(_linhas_premissas())
+    linhas = list(linhas)
     _cabecalho(premissas, COLUNAS_PREMISSAS_CP45, (35, 55, 32, 85), len(linhas) + 1)
     alinhamento = Alignment(wrap_text=True, vertical="center")
     for idx, linha in enumerate(linhas, start=2):
         premissas.row_dimensions[idx].height = 62
-        celulas = [WriteOnlyCell(premissas, value=valor) for valor in linha]
+        celulas = [_rotulo(premissas, valor) for valor in linha]
         for celula in celulas:
             celula.alignment = alinhamento
         premissas.append(celulas)
 
+
+def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codigo_cenario=None):
+    """Exporta as séries do gráfico, sem recalcular cortes ou criar meses ausentes."""
+    mensal = codigo_cenario is not None
+    base = resumo
+    if mensal:
+        base = base.loc[base["codigo"].isin(("Atual", codigo_cenario))]
+    base = base.sort_values(["mes_referencia", "ordem"] if mensal else ["ordem"])
+
+    colunas = {
+        "codigo": "Código",
+        "cenario": "Cenário",
+        "perimetro": "Rateio",
+        "geracao_esperada_gwh": "Geração esperada (GWh)",
+        "curtailment_gwh": "Curtailment (GWh)",
+        "corte_pct": "Corte (%)",
+        "diferenca_atual_gwh": "Curtailment vs. Atual (GWh)",
+        "diferenca_atual_pp": "Taxa de corte vs. Atual (p.p.)",
+    }
+    if mensal:
+        colunas = {"mes_rotulo": "Mês", **colunas}
+
+    arquivo = Workbook(write_only=True)
+    folha = arquivo.create_sheet("Evolução mensal" if mensal else "Comparação dos cenários")
+    folha.freeze_panes = "A2"
+    larguras = ((14,) if mensal else ()) + (12, 44, 24, 25, 22, 14, 29, 30)
+    _cabecalho(folha, colunas.values(), larguras, len(base) + 1)
+    for valores in base[list(colunas)].itertuples(index=False, name=None):
+        linha = []
+        for coluna, valor in zip(colunas, valores, strict=True):
+            if pd.isna(valor):
+                linha.append(None)
+            elif coluna == "corte_pct":
+                linha.append(_formatar(folha, valor / 100, "0.00%"))
+            elif isinstance(valor, str):
+                linha.append(_rotulo(folha, valor))
+            else:
+                linha.append(_formatar(folha, valor, "#,##0.00"))
+        folha.append(linha)
+
+    codigos_presentes = set(base["codigo"])
+    codigos = [c for c in CENARIOS_CP45 if c in codigos_presentes]
+    notas = [
+        ("Filtros do gráfico", f"{escopo}: {selecao}", "Período aplicado", periodo),
+        ("Métrica exibida", metrica, "", "A planilha também registra a outra métrica e as diferenças em relação ao cenário Atual."),
+        ("Leitura da planilha", "Uma linha por mês e cenário." if mensal else "Uma linha por cenário.",
+         "Corte (%)", "Curtailment dividido pela geração esperada no recorte. As diferenças são em GWh e pontos percentuais (p.p.)."),
+    ]
+    _escrever_premissas(arquivo, [*_linhas_premissas(codigos, horario=False), *notas])
     buffer = BytesIO()
     arquivo.save(buffer)
     return buffer.getvalue()
