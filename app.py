@@ -269,7 +269,21 @@ st.markdown(
             line-height: 1;
         }
 
-        /* Barra suspensa de filtros */
+        /* A quinta opção do menu continua acessível em telas estreitas. */
+.sin-navbar-menu {
+    min-width: 0;
+    overflow-x: auto;
+    padding: 0.15rem 0;
+}
+.sin-navbar-menu .sin-navbar-item {
+    flex-shrink: 0;
+}
+.st-key-pagina_termicas {
+    width: min(1500px, calc(100vw - 3rem));
+    margin: 1rem auto 2rem;
+}
+
+/* Barra suspensa de filtros */
 
         .st-key-filtros_mapa {
             position: relative;
@@ -8242,7 +8256,7 @@ if not CAMINHO_UFS.exists():
 
 pagina_ativa = st.query_params.get("pagina","mapa")
 
-paginas_permitidas = {"mapa","subsistemas","ativos_elera","cp45"}
+paginas_permitidas = {"mapa","subsistemas","ativos_elera","cp45","termicas"}
 
 if pagina_ativa not in paginas_permitidas:
     pagina_ativa = "mapa"
@@ -8275,6 +8289,11 @@ classe_ativos_elera = (
 classe_cp45 = (
     "sin-navbar-item sin-navbar-item-ativo"
     if pagina_ativa == "cp45"
+    else "sin-navbar-item"
+)
+classe_termicas = (
+    "sin-navbar-item sin-navbar-item-ativo"
+    if pagina_ativa == "termicas"
     else "sin-navbar-item"
 )
 logo_elera_base64 = carregar_imagem_base64(CAMINHO_LOGO_ELERA)
@@ -8355,6 +8374,11 @@ html_navbar = (
     '<span>CP45</span>'
     '</a>'
 
+    f'<a class="{classe_termicas}" href="?pagina=termicas" target="_self">'
+    '<span class="sin-navbar-item-icone" aria-hidden="true">♨</span>'
+    '<span>Térmicas</span>'
+    '</a>'
+
     '</div>'
     '</div>'
 )
@@ -8411,6 +8435,14 @@ if pagina_ativa == "cp45":
         ultimo_mes_completo=ultimo_mes_completo,
     )
 
+    st.stop()
+# ============================================================
+# CONTEÚDO DA ABA TÉRMICAS
+# ============================================================
+if pagina_ativa == "termicas":
+    from src.pagina_termicas import renderizar_pagina_termicas
+
+    renderizar_pagina_termicas(ultimo_ano_completo, ultimo_mes_completo, snapshot_atual)
     st.stop()
 # ============================================================
 # FILTROS SUSPENSOS DO MAPA
