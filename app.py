@@ -7736,7 +7736,11 @@ def renderizar_pagina_cp45(
             hide_index=True,
             width="stretch",
         )
-        st.caption("As duas colunas mostram a diferença em relação ao cenário Atual.")
+        st.caption(
+            "**Curtailment vs. Atual (GWh)** mostra a diferença no volume de energia cortada. "
+            "**Taxa de corte vs. Atual (p.p.)** mostra a diferença na taxa de corte, em pontos percentuais. "
+            "Em ambos os casos, o valor é o do cenário da linha menos o do cenário Atual."
+        )
     with st.container(border=True, key="card_exportacao_cp45"):
         texto_exportacao, acao_exportacao = st.columns([4, 1.4], vertical_alignment="center")
         with texto_exportacao:
