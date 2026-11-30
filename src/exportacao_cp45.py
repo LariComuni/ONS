@@ -177,7 +177,7 @@ def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codig
         "codigo": "Código",
         "cenario": "Cenário",
         "perimetro": "Rateio",
-        "curtailment_gwh": "Curtailment (GWh)",
+        "curtailment_gwh": "Curtailment (MWh)",
     }
     if mensal:
         colunas = {"mes_rotulo": "Mês", **colunas}
@@ -196,6 +196,8 @@ def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codig
                 linha.append(None)
             elif coluna == "corte_pct":
                 linha.append(_formatar(folha, valor / 100, "0.00%"))
+            elif coluna == "curtailment_gwh":
+                linha.append(_formatar(folha, valor * 1000, "#,##0.00"))
             elif isinstance(valor, str):
                 linha.append(_rotulo(folha, valor))
             else:
@@ -206,8 +208,8 @@ def gerar_excel_grafico_cp45(resumo, *, escopo, selecao, periodo, metrica, codig
     codigos = [c for c in CENARIOS_CP45 if c in codigos_presentes]
     notas = [
         ("Filtros do gráfico", f"{escopo}: {selecao}", "Período aplicado", periodo),
-        ("Métrica exibida", metrica, "", "A planilha contém apenas Curtailment (GWh)." if mensal
-         else "A planilha contém Curtailment (GWh) e Corte (%)."),
+        ("Métrica exibida", metrica, "", "A planilha contém apenas Curtailment (MWh)." if mensal
+         else "A planilha contém Curtailment (MWh) e Corte (%)."),
         ("Leitura da planilha", "Uma linha por mês e cenário." if mensal else "Uma linha por cenário.",
          "" if mensal else "Corte (%)", "" if mensal else "Curtailment dividido pela geração esperada no recorte."),
     ]
