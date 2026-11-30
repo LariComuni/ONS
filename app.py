@@ -58,7 +58,7 @@ from src.analise_cp45 import (
     preparar_analise_individual_cp45,
     preparar_analise_fonte_cp45,
 )
-from src.exportacao_cp45 import LIMITE_LINHAS_CP45, gerar_excel_horario_cp45
+from src.exportacao_cp45 import LIMITE_LINHAS_CP45, gerar_excel_grafico_cp45, gerar_excel_horario_cp45
 from src.graficos_cp45 import (
     grafico_curtailment_cenarios_cp45,
     grafico_corte_cenarios_cp45,
@@ -1821,7 +1821,7 @@ st.markdown(
         .st-key-download_portfolio_elera,
         .st-key-download_ativo_elera,
         .st-key-download_detalhado_elera,
-        .st-key-download_cp45 {
+        [class*="st-key-download_cp45"] {
             display: flex;
             align-items: center;
             justify-content: flex-end;
@@ -1844,7 +1844,7 @@ st.markdown(
         div[data-testid="stDownloadButton"],
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"],
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] {
             display: flex;
             align-items: center;
@@ -1868,7 +1868,7 @@ st.markdown(
         div[data-testid="stDownloadButton"] button,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button {
             position: relative;
         
@@ -1921,7 +1921,7 @@ st.markdown(
         div[data-testid="stDownloadButton"] button:hover,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button:hover,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:hover {
             background-color: #6b9de8 !important;
         
@@ -1949,7 +1949,7 @@ st.markdown(
         div[data-testid="stDownloadButton"] button:active,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button:active,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:active {
             background-color: #5d8ed7 !important;
             transform: translateY(0);
@@ -1971,7 +1971,7 @@ st.markdown(
         div[data-testid="stDownloadButton"] button:focus-visible,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button:focus-visible,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:focus-visible {
             outline: 3px solid rgba(122, 170, 240, 0.35);
             outline-offset: 2px;
@@ -2011,9 +2011,9 @@ st.markdown(
         div[data-testid="stDownloadButton"] button p,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button span,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button p,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button span {
             visibility: hidden;
         
@@ -2042,7 +2042,7 @@ st.markdown(
         div[data-testid="stDownloadButton"] button::before,
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button::before,
-        .st-key-download_cp45
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button::before {
             content: "";
         
@@ -7574,17 +7574,34 @@ def renderizar_pagina_cp45(
     # GRÁFICOS
     # ========================================================
 
+    inicio_graficos = f"{filtros_cp45['ano_inicial']}-{filtros_cp45['mes_inicial']:02d}"
+    fim_graficos = f"{filtros_cp45['ano_final']}-{filtros_cp45['mes_final']:02d}"
+    periodo_graficos = f"{inicio_graficos} a {fim_graficos}"
+    slug_graficos = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
+    slug_graficos = re.sub(r"[^a-zA-Z0-9]+", "_", slug_graficos).strip("_")[:90].lower()
+
+    def botao_excel_grafico(resumo, nome, chave, metrica, codigo=None):
+        st.download_button(
+            "Baixar",
+            data=gerar_excel_grafico_cp45(
+                resumo, escopo=escopo_cp45, selecao=selecao_cp45, periodo=periodo_graficos,
+                metrica=metrica, codigo_cenario=codigo,
+            ),
+            file_name=(
+                f"SINmulator_CP45_{chave}_{slug_graficos}_{inicio_graficos}_{fim_graficos}"
+                f"{'_' + codigo if codigo else ''}.xlsx"
+            ),
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            help=f"Baixar dados e premissas de {nome}",
+            on_click="ignore", key=f"cp45_baixar_{chave}",
+        )
+
     with st.container(border=True, key="card_comparacao_cp45"):
         (coluna_titulo,coluna_metrica) = st.columns([2.5, 1.2],vertical_alignment="center")
 
-        with coluna_titulo:
-            st.html(
-                """
-                <div class="titulo-card-grafico">
-                    Comparação dos cenários
-                </div>
-                """
-            )
+        with coluna_titulo, st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            download_comparacao = st.container(key="download_cp45_comparacao", width="content")
+            st.html('<div class="titulo-card-grafico">Comparação dos cenários</div>', width="content")
         with coluna_metrica:
             metrica_cp45 = st.segmented_control(
                 "Métrica",
@@ -7594,6 +7611,10 @@ def renderizar_pagina_cp45(
                 label_visibility="collapsed",
                 selection_mode="single",
             )
+        with download_comparacao:
+            botao_excel_grafico(
+                resumo_cenarios, "Comparação dos cenários", "comparacao", metrica_cp45 or "Corte (%)",
+            )
         if metrica_cp45 == "Curtailment (GWh)":
             fig = (grafico_curtailment_cenarios_cp45(resumo_cenarios))
         else:
@@ -7602,14 +7623,10 @@ def renderizar_pagina_cp45(
         st.plotly_chart(fig,width="stretch",config={"displayModeBar": False})
 
     with st.container(border=True, key="card_mensal_cp45"):
-        st.html(
-            """
-            <div class="titulo-card-grafico">
-                Evolução mensal
-            </div>
-            """
-        )
-        
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            download_mensal = st.container(key="download_cp45_mensal", width="content")
+            st.html('<div class="titulo-card-grafico">Evolução mensal</div>', width="content")
+
         (coluna_cenario,coluna_rateio_mensal) = st.columns([3, 1.3])
         with coluna_cenario:
             cenario_base = st.selectbox(
@@ -7664,6 +7681,8 @@ def renderizar_pagina_cp45(
                 if tipo_rateio_mensal == "Nacional"
                 else "4B"
             )
+        with download_mensal:
+            botao_excel_grafico(resumo_mensal, "Evolução mensal", "evolucao_mensal", "Curtailment (GWh)", codigo_cenario)
         fig_mensal = (grafico_mensal_cenario_cp45(resumo_mensal,codigo_cenario))
         st.plotly_chart(fig_mensal,width="stretch",config={"displayModeBar": False})
 
