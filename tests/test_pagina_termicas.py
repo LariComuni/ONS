@@ -8,9 +8,9 @@ def test_termicas_por_hora_sem_somar_componentes():
     mes = pd.Period("2026-10", freq="M")
     hora = mes.start_time
     dados = pd.DataFrame([
-        [hora, " NE ", 1, "A", 20.0, 3.0],
-        [hora, "NE", 2, "B", 35.0, 7.0],
-        [hora + pd.Timedelta(hours=1), "NE", 2, "B", None, 0.0],
+        [hora, " NE ", 1, None, "A", 20.0, 3.0],
+        [hora, "NE", None, "UTE.B", "B", 35.0, 7.0],
+        [hora + pd.Timedelta(hours=1), "NE", None, "UTE.B", "B", None, 0.0],
     ], columns=t.CAMPOS_TERMICOS)
     agregado, _ = t.compactar_termicas(dados, mes)
     assert agregado[[t.GERACAO, t.FOM]].values.tolist() == [[55.0, 10.0]]
