@@ -7720,7 +7720,7 @@ def renderizar_pagina_cp45(
             width="stretch",
         )
     with st.container(border=True, key="card_exportacao_cp45"):
-        texto_exportacao, acao_exportacao = st.columns([5, 1], vertical_alignment="center")
+        texto_exportacao, acao_exportacao = st.columns([4, 1.4], vertical_alignment="center")
         with texto_exportacao:
             st.html(
                 '<div class="cabecalho-exportacao-subsistemas">'
@@ -7755,10 +7755,13 @@ def renderizar_pagina_cp45(
                     )
                 periodo_exportacao = (mes_excel.year, mes_excel.month) * 2
 
-        with acao_exportacao:
+        with acao_exportacao, st.container(
+            horizontal=True, wrap=False, horizontal_alignment="right",
+            vertical_alignment="center", gap="small",
+        ):
             if st.button("Preparar Excel", key="cp45_preparar_excel"):
                 try:
-                    with st.spinner("Preparando o Excel da CP45..."):
+                    with texto_exportacao, st.spinner("Preparando o Excel da CP45..."):
                         df_pld, _ = carregar_pld_cp45_aplicacao()
                         pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
                         from src.analise_cp45 import filtrar_base_cp45, filtrar_base_fonte_cp45
@@ -7767,13 +7770,14 @@ def renderizar_pagina_cp45(
                         base_horaria = filtro(df_ativos_cenarios_cp45, *periodo_exportacao, selecao)
                         arquivo = gerar_excel_horario_cp45(base_horaria, pld_aberto)
                 except (ValueError, TypeError, KeyError, OSError) as erro:
-                    st.warning("Não foi possível preparar o Excel da CP45.")
-                    st.caption(str(erro))
+                    with texto_exportacao:
+                        st.warning("Não foi possível preparar o Excel da CP45.")
+                        st.caption(str(erro))
                 else:
                     recorte = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
                     recorte = re.sub(r"[^a-zA-Z0-9]+", "_", recorte).strip("_")[:90].lower()
                     ano_i, mes_i, ano_f, mes_f = periodo_exportacao
-                    with st.container(key="download_cp45"):
+                    with st.container(key="download_cp45", width="content"):
                         st.download_button(
                             "Baixar", data=arquivo,
                             file_name=(f"SINmulator_CP45_{escopo_cp45.lower()}_{recorte}_"
