@@ -1,11 +1,6 @@
 name: Atualizar bases Térmicas
 
 on:
-  push:
-    branches:
-      - feat/coleta-termicas
-    paths:
-      - '.github/workflows/atualizar-termicas.yml'
   schedule:
     - cron: '7 10 * * 1' # Segundas-feiras, 07:07 em Brasília.
   workflow_dispatch:
@@ -46,16 +41,13 @@ jobs:
         run: python -m pytest tests/test_atualizar_termicas.py -q
       - name: Coletar e validar Parquets do ONS
         env:
-          EVENTO: ${{ github.event_name }}
           MES_INICIAL: ${{ inputs.inicio }}
           MES_FINAL: ${{ inputs.fim }}
         shell: bash
         run: |
           set -euo pipefail
           args=(--meses-fechados 3)
-          if [[ "$EVENTO" == push ]]; then
-            args=(--inicio 2024-01 --fim 2026-11)
-          elif [[ -n "$MES_INICIAL" || -n "$MES_FINAL" ]]; then
+          if [[ -n "$MES_INICIAL" || -n "$MES_FINAL" ]]; then
             args=(--inicio "$MES_INICIAL" --fim "$MES_FINAL")
           fi
           python scripts/atualizar_termicas.py "${args[@]}"
