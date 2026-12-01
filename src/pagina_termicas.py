@@ -315,16 +315,6 @@ def panorama(horario, usinas, inicio, fim):
     st.caption("O despacho fora do mérito (val_despfom) é uma ordem do ONS, "
                "não geração medida. Exclui inflexibilidade fora do mérito e exportação. "
                f"Campo disponível em {numero(base[FOM].notna().sum(), 0)} de {numero(len(base), 0)} horas.")
-    meses = base[INSTANTE].dt.to_period("M")
-    mensal_fom = base.groupby(meses)[FOM].sum(min_count=1).where(base[FOM].notna().groupby(meses).all())
-    if mensal_fom.notna().any():
-        serie_fom = (mensal_fom.reindex(pd.period_range(inicio, fim, freq="M")) / 1000).rename(FOM)
-        serie_fom.index = serie_fom.index.strftime("%m/%Y")
-        with st.container(border=True):
-            st.subheader("Evolução mensal do despacho fora da ordem de mérito")
-            st.caption("Somente meses com o campo publicado em todas as horas do recorte.")
-            exibir_grafico(serie_fom.rename_axis("Mês").reset_index(), "Mês", [FOM],
-                          "GWh", "Mês", "bar")
     # Ranking por usina no recorte: uma usina não deve repetir se o nome mudou.
     if not usinas.empty:
         ranking = (usinas.groupby([SUBSISTEMA, "_usina_id"], observed=True)
