@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from .cobertura_mensal import validar_intervalo
 from .coleta_termicas import (
     INSTANTE, SUBSISTEMA, SUBSISTEMAS, abrir_manifesto, ler_snapshot_mes,
 )
@@ -131,7 +132,7 @@ def panorama(horario, usinas, inicio, fim):
     esperadas = int(((fim + 1).start_time - inicio.start_time) / pd.Timedelta(hours=1))
     kpis = st.columns(3)
     kpis[0].metric("Geração térmica verificada", f"{numero(base[GERACAO].sum() / 1000)} GWh")
-    fom = base[FOM].sum(min_count=1)
+    fom = base[FOM].sum() if base[FOM].notna().all() else np.nan
     kpis[1].metric("Despacho fora da ordem de mérito",
                    f"{numero(fom / 1000)} GWh" if pd.notna(fom) else "Sem dados")
     kpis[2].metric("Horas com dados térmicos", f"{numero(len(base), 0)} / {numero(esperadas, 0)}")
@@ -142,6 +143,8 @@ def panorama(horario, usinas, inicio, fim):
                f"Campo disponível em {numero(base[FOM].notna().sum(), 0)} de {numero(len(base), 0)} horas.")
     mensal = (base.assign(Mês=base[INSTANTE].dt.to_period("M"))
               .groupby("Mês")[colunas].sum(min_count=1) / 1000)
+    completo_fom = base[FOM].notna().groupby(base[INSTANTE].dt.to_period("M")).all()
+    mensal[FOM] = mensal[FOM].where(completo_fom)
     mensal = mensal.reindex(pd.period_range(inicio, fim, freq="M"))
     mensal.index = mensal.index.strftime("%m/%Y")
     with st.container(border=True):
@@ -183,7 +186,7 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
-def comparacao(horario, inicio, fim, snapshot):
+def filtros_comparacao():
     col1, col2 = st.columns(2)
     selecionar = col1.selectbox("Subsistema", SUBSISTEMAS, index=1,
                                key="term_compara_sistema", format_func=REGIAO.get)
@@ -191,16 +194,19 @@ def comparacao(horario, inicio, fim, snapshot):
                            format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar",
                                                  "EOL+UFV": "Eólica e solar"}["+".join(f)],
                            key="term_compara_fonte")
+    return selecionar, fontes
+
+
+def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
     if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
-        st.info("O ONS só registra o curtailment solar a partir de abril/2024. "
-                "Meses anteriores não entram quando a seleção inclui Solar.")
+        st.info("Selecione um período a partir de abril/2024 para comparar com solar.")
+        return
     with st.spinner("Cruzando as horas do ONS e dos Parquets de curtailment…"):
         cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
-    if faltantes:
-        st.warning("Sem Parquet renovável válido em: " + ", ".join(m.strftime("%m/%Y") for m in faltantes))
     base = cruzado[cruzado[SUBSISTEMA].eq(selecionar)]
-    if base.empty:
-        st.info("Não há horas em comum com dados válidos para esse recorte.")
+    esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+    if faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado):
+        st.info("Não há cobertura completa para esta combinação de período, fonte e subsistema.")
         return
     n = len(base)
     st.caption(f"Horas em comum de {base[INSTANTE].min():%d/%m/%Y %H:%M} a "
@@ -214,7 +220,8 @@ def comparacao(horario, inicio, fim, snapshot):
     horas_fom_com_corte = int((com_corte & base[FOM].notna()).sum())
     kpis[2].metric("Corte ENE com despacho fora do mérito",
                    (f"{numero(int(coincide.sum()), 0)} / {numero(horas_fom_com_corte, 0)} h"
-                    if horas_fom_com_corte else "Sem horas comparáveis"))
+                    if horas_fom_com_corte and horas_fom_com_corte == int(com_corte.sum())
+                    else "Sem cobertura completa"))
     if horas_fom_com_corte:
         st.caption("O denominador considera somente as horas com corte ENE nas quais o ONS "
                    "publicou o campo de despacho fora do mérito.")
@@ -238,11 +245,12 @@ def comparacao(horario, inicio, fim, snapshot):
         dia = st.selectbox("Dia com dados em comum", dias, index=len(dias) - 1,
                            format_func=lambda d: d.strftime("%d/%m/%Y"), key="term_dia")
         detalhe = base[base[INSTANTE].dt.date.eq(dia)].assign(Hora=lambda d: d[INSTANTE].dt.hour)
-        detalhe = detalhe.set_index("Hora")[colunas].reindex(range(24)).rename_axis("Hora").reset_index()
-        exibir_grafico(detalhe, "Hora", colunas, "MW médios na hora", "Hora do dia")
+        colunas_dia = colunas if detalhe[FOM].notna().all() else [GERACAO, CORTE]
+        detalhe = detalhe.set_index("Hora")[colunas_dia].reindex(range(24)).rename_axis("Hora").reset_index()
+        exibir_grafico(detalhe, "Hora", colunas_dia, "MW médios na hora", "Hora do dia")
 
 
-def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
+def renderizar_pagina_termicas(competencias, snapshot):
     try:
         manifesto, snapshot_termico = abrir_manifesto()
     except (OSError, ValueError):
@@ -254,51 +262,64 @@ def renderizar_pagina_termicas(ultimo_ano, ultimo_mes, snapshot):
     if not manifesto["files"]:
         st.info("Nenhum mês térmico publicado ainda. Execute a coleta no GitHub Actions.")
         return
-    anos = list(range(2024, min(ultimo_ano, 2026) + 1))
-    ano_default = anos[-1]
-    mes_default = ultimo_mes if ano_default == ultimo_ano else 12
-    meses = lambda ano: range(1, (ultimo_mes if ano == ultimo_ano else 12) + 1)
-    nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
-    fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
-    with st.container(border=True, key="filtros_termicas"):
-        a, b, c, d, e = st.columns([0.8, 1.3, 0.8, 1.3, 1.0], vertical_alignment="bottom")
-        ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
-        mi = b.selectbox("Mês inicial", meses(ai), index=min(mes_default, len(meses(ai)))-1,
-                         format_func=fmt, key="term_mes_i")
-        af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
-        mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
-        aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
-        status = st.empty()
-    if aplicar:
-        with status.container():
-            inicio = pd.Period(year=ai, month=mi, freq="M")
-            fim = pd.Period(year=af, month=mf, freq="M")
-            if inicio > fim:
-                st.warning("O mês inicial não pode ser posterior ao mês final.")
-            else:
-                with st.spinner("Lendo os Parquets térmicos publicados…"):
-                    horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
-                st.session_state["term_resultado"] = (inicio, fim, horario, usinas, faltantes)
+    if not competencias:
+        st.info("Não há meses completos disponíveis para esta análise.")
+    else:
+        anos = sorted({m.year for m in competencias})
+        meses = lambda ano: sorted(m.month for m in competencias if m.year == ano)
+        nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
+        fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
+        with st.container(border=True, key="filtros_termicas"):
+            a, b, c, d, e = st.columns([0.8, 1.3, 0.8, 1.3, 1.0], vertical_alignment="bottom")
+            ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
+            mi = b.selectbox("Mês inicial", meses(ai), index=len(meses(ai))-1,
+                             format_func=fmt, key="term_mes_i")
+            af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
+            mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
+            aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
+            status = st.empty()
+        if aplicar:
+            with status.container():
+                inicio = pd.Period(year=ai, month=mi, freq="M")
+                fim = pd.Period(year=af, month=mf, freq="M")
+                try:
+                    validar_intervalo(competencias, inicio, fim)
+                except ValueError as erro:
+                    st.warning(str(erro))
+                else:
+                    st.session_state.pop("term_resultado", None)
+                    with st.spinner("Lendo os Parquets térmicos publicados…"):
+                        horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
+                    if faltantes:
+                        st.info("Não há cobertura completa para o período selecionado.")
+                    else:
+                        st.session_state["term_resultado"] = (inicio, fim, horario, usinas)
 
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
 
     with st.container(key="pagina_termicas"):
         st.caption("Geração das usinas térmicas acompanhadas pelo ONS. "
                    f"Fonte: [Geração Térmica por Motivo de Despacho]({ONS}).")
+        visao = st.segmented_control("Visão", ["Panorama térmico", "Curtailment × térmicas"],
+                                     default="Panorama térmico", required=True, key="term_visao")
+        selecionar, fontes = filtros_comparacao() if visao != "Panorama térmico" else (None, None)
         if "term_resultado" not in st.session_state:
             return
-        inicio, fim, horario, usinas, faltantes = st.session_state["term_resultado"]
+        resultado = st.session_state["term_resultado"]
+        if len(resultado) != 4:
+            st.session_state.pop("term_resultado", None)
+            return
+        inicio, fim, horario, usinas = resultado
+        try:
+            validar_intervalo(competencias, inicio, fim)
+        except ValueError:
+            st.session_state.pop("term_resultado", None)
+            return
         st.caption(f"Período aplicado: **{inicio:%m/%Y} a {fim:%m/%Y}**")
-        if faltantes:
-            st.warning("Dados térmicos indisponíveis em: "
-                       + ", ".join(m.strftime("%m/%Y") for m in faltantes)
-                       + ". Esses meses não foram tratados como zero.")
         if horario.empty:
             st.info("Nenhuma hora térmica válida no período. Confira o snapshot da coleta no GitHub Actions.")
             return
-        visao = st.segmented_control("Visão", ["Panorama térmico", "Curtailment × térmicas"],
-                                     default="Panorama térmico", required=True, key="term_visao")
         if visao == "Panorama térmico":
             panorama(horario, usinas, inicio, fim)
         else:
-            comparacao(horario, inicio, fim, snapshot)
+            comparacao(horario, inicio, fim, snapshot, selecionar, fontes)
