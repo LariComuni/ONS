@@ -210,8 +210,6 @@ def figura_mapa_despacho(totais):
 
 
 CORES_SUBSISTEMAS = {"N": "#F3A6B8", "NE": "#2F6690", "SE": "#3FA7A3", "S": "#8172B3"}
-ESCALA_PERFIL = [[0.00, "#FFF7F9"], [0.15, "#FCE1E8"], [0.35, "#F7BAC9"],
-                 [0.55, "#ED809B"], [0.75, "#D94C70"], [1.00, "#A61E4D"]]
 FONTE_GRAFICOS = dict(family="Segoe UI, Arial, sans-serif", color="#334155", size=12)
 EIXO_GRAFICOS = dict(showgrid=False, showline=False, fixedrange=True)
 COR_TICKS = "#64748B"
@@ -271,7 +269,7 @@ def figura_heatmap_despacho(medias):
     fig.update_layout(height=300, margin=dict(l=5, r=25, t=20, b=25), separators=",.",
                       paper_bgcolor=FUNDO_TRANSPARENTE, plot_bgcolor=FUNDO_TRANSPARENTE,
                       font=FONTE_GRAFICOS, hoverlabel=HOVER_GRAFICOS,
-                      coloraxis=dict(colorscale=ESCALA_PERFIL, cmin=0,
+                      coloraxis=dict(colorscale=ESCALA_TERMICA, cmin=0,
                                      colorbar=dict(title=dict(text="MW médio", side="right"),
                                                    thickness=13, len=0.78, x=1.01,
                                                    tickfont=dict(size=10, color=COR_TICKS))))
