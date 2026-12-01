@@ -14,26 +14,29 @@ import streamlit as st
 
 from .cobertura_mensal import validar_intervalo
 from .coleta_termicas import (
-    INSTANTE, SUBSISTEMA, SUBSISTEMAS, abrir_manifesto, ler_snapshot_mes,
+    CAMPO_MERITO, INSTANTE, SUBSISTEMA, SUBSISTEMAS, abrir_manifesto, ler_snapshot_mes,
 )
 from .leitura_parquet import INICIO_COBERTURA_UFV, carregar_periodo_parquet
 
 REGIAO = {"N": "Norte", "NE": "Nordeste", "SE": "Sudeste/Centro-Oeste", "S": "Sul"}
 GERACAO = "Geração térmica verificada"
+MERITO = "Geração por mérito acima da inflexibilidade"
 FOM = "Despacho fora da ordem de mérito"
 CORTE = "Curtailment energético (ENE)"
-CORES = {GERACAO: "#2861a2", FOM: "#16a395", CORTE: "#e26d5a"}
+CORES = {GERACAO: "#2861a2", MERITO: "#2861a2", FOM: "#16a395", CORTE: "#e26d5a"}
 
 
 def compactar_termicas(dados):
     """Mantém agregados por subsistema/hora e ranking por mês, nunca a base bruta."""
-    dados = dados.rename(columns={"val_verifgeracao": GERACAO, "val_despfom": FOM})
+    dados = dados.rename(columns={"val_verifgeracao": GERACAO, "val_despfom": FOM, CAMPO_MERITO: MERITO})
     # Não apresenta como total uma hora com um valor ausente entre as usinas publicadas.
     dados["_valido"] = np.isfinite(dados[GERACAO])
     dados["_fom_valido"] = np.isfinite(dados[FOM])
+    dados["_merito_valido"] = np.isfinite(dados[MERITO]) & dados[MERITO].ge(0)
     grupos = dados.groupby([INSTANTE, SUBSISTEMA], observed=True)
-    horario = grupos[[GERACAO, FOM]].sum(min_count=1)
+    horario = grupos[[GERACAO, FOM, MERITO]].sum(min_count=1)
     horario[FOM] = horario[FOM].where(grupos["_fom_valido"].all())
+    horario[MERITO] = horario[MERITO].where(grupos["_merito_valido"].all())
     horario = horario.loc[grupos["_valido"].all()].reset_index()
     ute = (dados[dados["_valido"] & dados["nom_usina"].notna()]
            .groupby([SUBSISTEMA, "_usina_id", "nom_usina"], observed=True)
@@ -345,7 +348,7 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
             partes.append(cruzar_horas(calor, cortes))
         except (OSError, ValueError, KeyError):
             faltantes.append(mes)
-    vazio = pd.DataFrame(columns=chaves + [GERACAO, FOM, CORTE])
+    vazio = pd.DataFrame(columns=chaves + [MERITO, FOM, CORTE])
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
@@ -361,9 +364,9 @@ def filtros_comparacao():
 
 
 def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
-    st.subheader("Coincidência entre corte ENE e geração térmica")
-    st.caption("Horas com geração térmica verificada entre as horas com corte ENE, "
-               "no mesmo subsistema e com a fonte selecionada.")
+    st.subheader("Coincidência entre corte ENE e geração por mérito acima da inflexibilidade")
+    st.caption("Proporção de horas com corte ENE em que também houve geração térmica "
+               "por mérito acima da inflexibilidade no mesmo subsistema.")
     for sistema, coluna in zip(ORDEM_MAPA, st.columns(4)):
         with coluna.container(border=True):
             st.markdown(f"**{sistema} · {REGIAO[sistema]}**")
@@ -372,19 +375,22 @@ def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
             if faltantes or not horas.equals(esperado):
                 st.caption("Sem cobertura completa")
                 continue
+            if base[MERITO].isna().any():
+                st.caption("Sem cobertura completa de mérito acima da inflexibilidade")
+                continue
             com_corte = base[CORTE].gt(0)
             total = int(com_corte.sum())
             if not total:
                 st.metric("Horas com corte ENE", "0 h")
                 st.caption("Percentual não se aplica.")
                 continue
-            concomitantes = base.loc[com_corte & base[GERACAO].gt(0)]
+            concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
             n = len(concomitantes)
             st.metric("Horas com coincidência", f"{numero(100 * n / total)}%")
             st.caption(f"{numero(n, 0)} de {numero(total, 0)} horas com corte ENE")
             st.caption(
                 f"Corte ENE: {numero(concomitantes[CORTE].sum())} MWh  \n"
-                f"Geração térmica: {numero(concomitantes[GERACAO].sum())} MWh"
+                f"Acima da inflexibilidade: {numero(concomitantes[MERITO].sum())} MWh"
             )
     st.caption("Os volumes são das horas de coincidência. Isso não indica que a geração térmica "
                "causou o corte nem que poderia ter sido substituída.")
@@ -401,6 +407,10 @@ def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
     base = cruzado[cruzado[SUBSISTEMA].eq(selecionar)]
     if faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado):
         st.info("Não há cobertura completa para esta combinação de período, fonte e subsistema.")
+        return
+    if base[MERITO].isna().any():
+        st.info("Não há cobertura completa de geração por mérito acima da inflexibilidade "
+                "neste recorte. Valores ausentes não são tratados como zero.")
         return
     n = len(base)
     st.caption(f"Horas em comum de {base[INSTANTE].min():%d/%m/%Y %H:%M} a "
@@ -421,27 +431,23 @@ def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
                    "publicou o campo de despacho fora do mérito.")
     st.caption("A sobreposição é temporal. Não indica que a térmica causou o corte nem que sua "
                "geração poderia ser substituída; despacho fora do mérito não é estimativa de redução disponível.")
-    colunas = [GERACAO, FOM, CORTE]
-    colunas_perfil = colunas if base[FOM].notna().all() else [GERACAO, CORTE]
-    perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas_perfil].mean()
+    colunas = [MERITO, CORTE]
+    perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
               .reindex(range(24)).rename_axis("Hora").reset_index())
     with st.container(border=True):
         st.subheader("Perfil médio por hora do dia")
         st.caption("Médias nas mesmas horas válidas para todas as séries. "
                    "O corte soma os dois intervalos de 30 minutos em MWh; "
                    "na média horária do gráfico, apresenta-se a potência equivalente em MW.")
-        if FOM not in colunas_perfil:
-            st.caption("O despacho fora do mérito não aparece no perfil porque não cobre todo o recorte comparado.")
-        exibir_grafico(perfil, "Hora", colunas_perfil, "MW médios", "Hora do dia")
+        exibir_grafico(perfil, "Hora", colunas, "MW médios", "Hora do dia")
     with st.container(border=True):
         st.subheader("Série horária do dia")
         dias = sorted(base[INSTANTE].dt.date.unique())
         dia = st.selectbox("Dia com dados em comum", dias, index=len(dias) - 1,
                            format_func=lambda d: d.strftime("%d/%m/%Y"), key="term_dia")
         detalhe = base[base[INSTANTE].dt.date.eq(dia)].assign(Hora=lambda d: d[INSTANTE].dt.hour)
-        colunas_dia = colunas if detalhe[FOM].notna().all() else [GERACAO, CORTE]
-        detalhe = detalhe.set_index("Hora")[colunas_dia].reindex(range(24)).rename_axis("Hora").reset_index()
-        exibir_grafico(detalhe, "Hora", colunas_dia, "MW médios na hora", "Hora do dia")
+        detalhe = detalhe.set_index("Hora")[colunas].reindex(range(24)).rename_axis("Hora").reset_index()
+        exibir_grafico(detalhe, "Hora", colunas, "MW médios na hora", "Hora do dia")
 
 
 def renderizar_pagina_termicas(competencias, snapshot):
