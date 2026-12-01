@@ -18,7 +18,6 @@ from .coleta_termicas import (
 )
 from .leitura_parquet import INICIO_COBERTURA_UFV, carregar_periodo_parquet
 
-ONS = "https://dados.ons.org.br/dataset/geracao-termica-despacho-2"
 REGIAO = {"N": "Norte", "NE": "Nordeste", "SE": "Sudeste/Centro-Oeste", "S": "Sul"}
 GERACAO = "Geração térmica verificada"
 FOM = "Despacho fora da ordem de mérito"
@@ -45,7 +44,8 @@ def compactar_termicas(dados):
 @st.cache_data(max_entries=36, show_spinner=False)
 def ler_termicas_mes(competencia, snapshot, _manifesto):
     # O hash do manifesto é a chave do cache; selecionar um período não usa rede.
-    return compactar_termicas(ler_snapshot_mes(competencia, _manifesto))
+    dados = ler_snapshot_mes(competencia, _manifesto)
+    return (*compactar_termicas(dados), len(dados))
 
 
 def carregar_termicas(inicio, fim, manifesto, snapshot):
@@ -56,10 +56,10 @@ def carregar_termicas(inicio, fim, manifesto, snapshot):
         except (OSError, ValueError, KeyError):
             indisponiveis.append(competencia)
     if not partes:
-        return pd.DataFrame(), pd.DataFrame(), indisponiveis
+        return pd.DataFrame(), pd.DataFrame(), 0, indisponiveis
     return (pd.concat([p[0] for p in partes], ignore_index=True),
             pd.concat([p[1] for p in partes], ignore_index=True),
-            indisponiveis)
+            sum(p[2] for p in partes), indisponiveis)
 
 
 def compactar_corte_ene(base):
@@ -209,65 +209,105 @@ def figura_mapa_despacho(totais):
     return fig
 
 
-def figura_heatmap_despacho(medias):
-    horas = [f"{h:02d}h" for h in range(24)]
-    fig = go.Figure(go.Heatmap(
-        x=horas, y=list(ORDEM_MAPA), z=medias.reindex(ORDEM_MAPA).to_numpy(),
-        colorscale=ESCALA_TERMICA, zmin=0, hoverongaps=False, xgap=2, ygap=2,
-        colorbar=dict(title="MW", thickness=13),
-        hovertemplate="Subsistema %{y} · %{x}<br>%{z:,.1f} MW médios<extra></extra>",
-    ))
-    fig.update_xaxes(title="Hora do dia (Brasília)", tickmode="array", tickvals=horas[::2],
-                     ticktext=horas[::2], fixedrange=True)
-    fig.update_yaxes(title=None, autorange="reversed", fixedrange=True)
-    fig.update_layout(height=225, margin=dict(l=14, r=14, t=8, b=46), separators=",.",
-                      plot_bgcolor="#f2f4f6")
+CORES_SUBSISTEMAS = {"N": "#F3A6B8", "NE": "#2F6690", "SE": "#3FA7A3", "S": "#8172B3"}
+ESCALA_PERFIL = [[0.00, "#FFF7F9"], [0.15, "#FCE1E8"], [0.35, "#F7BAC9"],
+                 [0.55, "#ED809B"], [0.75, "#D94C70"], [1.00, "#A61E4D"]]
+FONTE_GRAFICOS = dict(family="Segoe UI, Arial, sans-serif", color="#334155", size=12)
+EIXO_GRAFICOS = dict(showgrid=False, showline=False, fixedrange=True)
+COR_TICKS = "#64748B"
+HOVER_GRAFICOS = dict(bgcolor="#FFFFFF", bordercolor="#D9E2EC",
+                      font=dict(color="#102D57", size=12))
+FUNDO_TRANSPARENTE = "rgba(0,0,0,0)"
+CONFIG_GRAFICOS = dict(displayModeBar=False, responsive=True)
+
+
+def figura_mensal_despacho(horario, inicio, fim, selecionar):
+    meses = pd.period_range(inicio, fim, freq="M")
+    dados = horario.assign(mes=horario[INSTANTE].dt.to_period("M"))
+    grupos = dados.groupby(["mes", SUBSISTEMA], observed=True)[GERACAO]
+    mensal = (grupos.sum(min_count=1).where(grupos.count().eq(
+        grupos.size().index.get_level_values("mes").days_in_month * 24
+    )) / 1000).unstack(SUBSISTEMA).reindex(index=meses, columns=list(CORES_SUBSISTEMAS))
+    sistemas = list(CORES_SUBSISTEMAS) if selecionar == "SIN" else [selecionar]
+    rotulos = meses.strftime("%m/%Y")
+    fig = go.Figure()
+    for sistema in sistemas:
+        fig.add_bar(x=rotulos, y=mensal[sistema].tolist(), name=sistema,
+                    marker=dict(color=CORES_SUBSISTEMAS[sistema], line=dict(color="white", width=0.7)),
+                    hovertemplate=(f"<b>{sistema}</b><br>Mês: %{{x}}"
+                                   "<br>Despacho verificado: %{y:,.2f} GWh<extra></extra>"))
+    fig.update_layout(barmode="stack", bargap=0.25, height=325, separators=",.",
+                      margin=dict(l=10, r=10, t=52, b=10),
+                      paper_bgcolor=FUNDO_TRANSPARENTE, plot_bgcolor=FUNDO_TRANSPARENTE,
+                      font=FONTE_GRAFICOS, hoverlabel=HOVER_GRAFICOS, showlegend=True,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02,
+                                  xanchor="center", x=0.5, font=dict(size=13)))
+    passo = max(1, (len(rotulos) + 11) // 12)
+    ticks = list(rotulos[::passo])
+    if ticks[-1] != rotulos[-1]:
+        ticks.append(rotulos[-1])
+    fig.update_xaxes(title=None, categoryorder="array", categoryarray=list(rotulos),
+                     tickmode="array", tickvals=ticks,
+                     tickfont=dict(size=11, color=COR_TICKS), **EIXO_GRAFICOS)
+    fig.update_yaxes(title=dict(text="Despacho (GWh)", font=dict(size=11, color="#475569")),
+                     gridcolor="rgba(148, 163, 184, 0.20)", griddash="dot",
+                     zeroline=False, showline=False, fixedrange=True,
+                     tickfont=dict(size=10, color=COR_TICKS), tickformat=",.0f")
     return fig
 
 
-def painel_despacho(horario, base, inicio, fim, selecionar):
-    totais, medias = preparar_visao_despacho(horario, inicio, fim)
-    mensal = (base.groupby(base[INSTANTE].dt.to_period("M"))[GERACAO].sum(min_count=1)
-              .reindex(pd.period_range(inicio, fim, freq="M")) / 1000)
-    rotulo = "SIN" if selecionar == "SIN" else REGIAO[selecionar]
-    col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
-    with col_evolucao:
-        with st.container(border=True):
-            st.subheader("Evolução mensal do despacho térmico")
-            st.caption(f"{rotulo} · Geração verificada pelo ONS (GWh)")
-            meses = mensal.index.to_timestamp()
-            fig = go.Figure(go.Bar(x=meses, y=mensal.to_numpy(), marker_color=CORES[GERACAO],
-                                   hovertemplate="%{x|%m/%Y}<br>%{y:,.1f} GWh<extra></extra>"))
-            fig.update_xaxes(tickformat="%m/%Y", title=None, tickangle=-30,
-                             nticks=min(12, max(1, len(meses))))
-            fig.update_yaxes(title="GWh", rangemode="tozero")
-            fig.update_layout(height=298, margin=dict(l=10, r=10, t=8, b=16), separators=",.",
-                              bargap=0.30)
-            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-    with col_mapa:
-        with st.container(border=True):
-            st.subheader("Despacho por subsistema")
-            st.caption("Total do período (GWh) · Mapa esquemático por UF")
-            st.plotly_chart(figura_mapa_despacho(totais), width="stretch",
-                            config={"displayModeBar": False})
-    with st.container(border=True):
-        st.subheader("Perfil horário do despacho por subsistema")
-        st.caption("Média da geração verificada (MW) para cada hora do dia, considerando todos os dias do período.")
-        st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
-                        config={"displayModeBar": False})
+def figura_heatmap_despacho(medias):
+    fig = go.Figure(go.Heatmap(
+        x=list(range(24)), y=list(ORDEM_MAPA), z=medias.reindex(ORDEM_MAPA).to_numpy(),
+        coloraxis="coloraxis", hoverongaps=False, xgap=3, ygap=5,
+        hovertemplate=("<b>%{y}</b><br>Hora: %{x}:00"
+                       "<br>Despacho médio: %{z:,.2f} MW<extra></extra>"),
+    ))
+    fig.update_xaxes(title=dict(text="Hora do dia", font=dict(size=11, color="#475569")),
+                     tickmode="linear", dtick=1, side="bottom",
+                     tickfont=dict(size=10, color=COR_TICKS), **EIXO_GRAFICOS)
+    fig.update_yaxes(title=None, autorange="reversed",
+                     tickfont=dict(size=13, color="#334155"), **EIXO_GRAFICOS)
+    fig.update_layout(height=300, margin=dict(l=5, r=25, t=20, b=25), separators=",.",
+                      paper_bgcolor=FUNDO_TRANSPARENTE, plot_bgcolor=FUNDO_TRANSPARENTE,
+                      font=FONTE_GRAFICOS, hoverlabel=HOVER_GRAFICOS,
+                      coloraxis=dict(colorscale=ESCALA_PERFIL, cmin=0,
+                                     colorbar=dict(title=dict(text="MW médio", side="right"),
+                                                   thickness=13, len=0.78, x=1.01,
+                                                   tickfont=dict(size=10, color=COR_TICKS))))
+    return fig
 
+
+def painel_despacho(horario, inicio, fim):
+    totais, medias = preparar_visao_despacho(horario, inicio, fim)
+    col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
+    with col_evolucao, st.container(border=True, key="card_mensal_termicas"):
+        titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
+        titulo.html('<div class="titulo-card-grafico">Evolução mensal do despacho térmico</div>')
+        selecionar = filtro.selectbox("Subsistema", ["SIN", *CORES_SUBSISTEMAS],
+                                      key="term_panorama_sistema", label_visibility="collapsed",
+                                      format_func=lambda s: "Todos (SIN)" if s == "SIN" else s)
+        st.plotly_chart(figura_mensal_despacho(horario, inicio, fim, selecionar),
+                        width="stretch", config=CONFIG_GRAFICOS, key="term_mensal_grafico")
+    with col_mapa, st.container(border=True, key="card_mapa_termicas"):
+        st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
+        st.plotly_chart(figura_mapa_despacho(totais), width="stretch",
+                        config=CONFIG_GRAFICOS, key="term_mapa_grafico")
+        st.caption("Total do período (GWh) · Mapa esquemático por UF")
+    with st.container(border=True, key="card_perfil_termicas"):
+        st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>')
+        st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
+                        config=CONFIG_GRAFICOS, key="term_perfil_grafico")
+        st.caption("Média da geração verificada para cada hora do dia (Brasília), "
+                   "considerando todos os dias do período. Células em branco indicam ausência de dados.")
 
 
 def panorama(horario, usinas, inicio, fim):
-    selecionar = st.selectbox("Subsistema", ["SIN", *SUBSISTEMAS], key="term_panorama_sistema",
-                              format_func=lambda s: REGIAO.get(s, s))
-    colunas = [GERACAO, FOM]
-    base = (somar_sin(horario, colunas) if selecionar == "SIN"
-            else horario[horario[SUBSISTEMA].eq(selecionar)])
+    painel_despacho(horario, inicio, fim)
+    base = somar_sin(horario, [GERACAO, FOM])
     if base.empty:
-        st.info("Sem horas válidas para o recorte térmico selecionado.")
+        st.info("Sem horas válidas em comum entre os quatro subsistemas.")
         return
-    painel_despacho(horario, base, inicio, fim, selecionar)
     esperadas = int(((fim + 1).start_time - inicio.start_time) / pd.Timedelta(hours=1))
     kpis = st.columns(3)
     kpis[0].metric("Geração térmica verificada", f"{numero(base[GERACAO].sum() / 1000)} GWh")
@@ -290,8 +330,6 @@ def panorama(horario, usinas, inicio, fim):
             st.caption("Somente meses com o campo publicado em todas as horas do recorte.")
             exibir_grafico(serie_fom.rename_axis("Mês").reset_index(), "Mês", [FOM],
                           "GWh", "Mês", "bar")
-    if selecionar != "SIN":
-        usinas = usinas[usinas[SUBSISTEMA].eq(selecionar)]
     # Ranking por usina no recorte: uma usina não deve repetir se o nome mudou.
     if not usinas.empty:
         ranking = (usinas.groupby([SUBSISTEMA, "_usina_id"], observed=True)
@@ -419,46 +457,50 @@ def renderizar_pagina_termicas(competencias, snapshot):
             aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
             status = st.empty()
         if aplicar:
-            with status.container():
-                inicio = pd.Period(year=ai, month=mi, freq="M")
-                fim = pd.Period(year=af, month=mf, freq="M")
-                try:
-                    validar_intervalo(competencias, inicio, fim)
-                except ValueError as erro:
-                    st.warning(str(erro))
+            st.session_state.pop("term_resultado", None)
+            inicio = pd.Period(year=ai, month=mi, freq="M")
+            fim = pd.Period(year=af, month=mf, freq="M")
+            try:
+                validar_intervalo(competencias, inicio, fim)
+            except ValueError as erro:
+                status.warning(str(erro))
+            else:
+                with status.container():
+                    with st.spinner("Processando dados…"):
+                        horario, usinas, registros, faltantes = carregar_termicas(
+                            inicio, fim, manifesto, snapshot_termico)
+                if faltantes:
+                    status.info("Não há cobertura completa para o período selecionado.")
+                elif horario.empty:
+                    status.info("Nenhuma hora térmica válida no período. Confira o snapshot no GitHub Actions.")
                 else:
-                    st.session_state.pop("term_resultado", None)
-                    with st.spinner("Lendo os Parquets térmicos publicados…"):
-                        horario, usinas, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
-                    if faltantes:
-                        st.info("Não há cobertura completa para o período selecionado.")
-                    else:
-                        st.session_state["term_resultado"] = (inicio, fim, horario, usinas)
+                    st.session_state["term_resultado"] = (inicio, fim, horario, usinas, registros)
+
+        resultado = st.session_state.get("term_resultado")
+        if resultado is not None:
+            if len(resultado) != 5 or any(
+                mes not in competencias for mes in pd.period_range(resultado[0], resultado[1], freq="M")
+            ):
+                st.session_state.pop("term_resultado", None)
+            else:
+                inicio, fim, _, _, registros = resultado
+                status.html(
+                    '<div class="resumo-subsistemas-filtros">'
+                    '<span class="resumo-subsistemas-indicador">●</span><span>'
+                    f'Foram processados <strong>{numero(registros, 0)} registros</strong> no período de '
+                    f'<strong>{inicio:%m/%Y}</strong> a <strong>{fim:%m/%Y}</strong>, '
+                    'para a fonte <strong>térmica</strong>.</span></div>'
+                )
 
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
 
     with st.container(key="pagina_termicas"):
-        st.caption("Geração das usinas térmicas acompanhadas pelo ONS. "
-                   f"Fonte: [Geração Térmica por Motivo de Despacho]({ONS}).")
         visao = st.segmented_control("Visão", ["Panorama térmico", "Curtailment × térmicas"],
                                      default="Panorama térmico", required=True, key="term_visao")
         selecionar, fontes = filtros_comparacao() if visao != "Panorama térmico" else (None, None)
-        if "term_resultado" not in st.session_state:
+        if not competencias or "term_resultado" not in st.session_state:
             return
-        resultado = st.session_state["term_resultado"]
-        if len(resultado) != 4:
-            st.session_state.pop("term_resultado", None)
-            return
-        inicio, fim, horario, usinas = resultado
-        try:
-            validar_intervalo(competencias, inicio, fim)
-        except ValueError:
-            st.session_state.pop("term_resultado", None)
-            return
-        st.caption(f"Período aplicado: **{inicio:%m/%Y} a {fim:%m/%Y}**")
-        if horario.empty:
-            st.info("Nenhuma hora térmica válida no período. Confira o snapshot da coleta no GitHub Actions.")
-            return
+        inicio, fim, horario, usinas, _ = st.session_state["term_resultado"]
         if visao == "Panorama térmico":
             panorama(horario, usinas, inicio, fim)
         else:
