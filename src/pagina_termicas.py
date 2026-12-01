@@ -209,7 +209,7 @@ def figura_mapa_despacho(totais):
     return fig
 
 
-CORES_SUBSISTEMAS = {"N": "#F3A6B8", "NE": "#2F6690", "SE": "#3FA7A3", "S": "#8172B3"}
+CORES_SUBSISTEMAS = {"N": "#A9C9E3", "NE": "#254D78", "SE": "#328E90", "S": "#6C7EAF"}
 FONTE_GRAFICOS = dict(family="Segoe UI, Arial, sans-serif", color="#334155", size=12)
 EIXO_GRAFICOS = dict(showgrid=False, showline=False, fixedrange=True)
 COR_TICKS = "#64748B"
