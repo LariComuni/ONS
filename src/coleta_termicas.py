@@ -17,15 +17,19 @@ SUBSISTEMA = "id_subsistema"
 SUBSISTEMAS = ["N", "NE", "SE", "S"]
 CAMPOS_TERMICOS = [INSTANTE, SUBSISTEMA, "cod_usinaplanejamento", "ceg", "nom_usina",
                    "val_verifgeracao", "val_despfom"]
-COLUNAS_SNAPSHOT = [*CAMPOS_TERMICOS, "_usina_id"]
+CAMPO_MERITO = "val_verifordemdemeritoacimadainflex"
+CAMPOS_OPCIONAIS = ("val_despfom", CAMPO_MERITO)
+COLUNAS_LEGADAS = [*CAMPOS_TERMICOS, "_usina_id"]
+COLUNAS_SNAPSHOT = [*COLUNAS_LEGADAS, CAMPO_MERITO]
 
 
 def tratar_termicas(dados, periodo):
     """Padroniza registros de usina/hora sem imputar dados ausentes."""
     dados = dados.copy()
-    if "val_despfom" not in dados:
-        dados["val_despfom"] = np.nan
-    dados = dados[CAMPOS_TERMICOS].copy()
+    for coluna in CAMPOS_OPCIONAIS:
+        if coluna not in dados:
+            dados[coluna] = np.nan
+    dados = dados[[*CAMPOS_TERMICOS, CAMPO_MERITO]].copy()
     dados[INSTANTE] = pd.to_datetime(dados[INSTANTE], errors="raise")
     dados[SUBSISTEMA] = dados[SUBSISTEMA].astype("string").str.strip()
     dados["nom_usina"] = dados["nom_usina"].astype("string").str.strip().replace("", pd.NA)
@@ -42,13 +46,15 @@ def tratar_termicas(dados, periodo):
             or dados.duplicated([INSTANTE, SUBSISTEMA, "_usina_id"]).any()):
         raise ValueError("datas, usinas ou chaves horárias inconsistentes")
 
-    for coluna in ("val_verifgeracao", "val_despfom"):
+    for coluna in ("val_verifgeracao", *CAMPOS_OPCIONAIS):
         original = dados[coluna]
         numero = pd.to_numeric(original, errors="coerce").astype("float64")
         # Campos vazios continuam nulos; textos inesperados e infinitos não passam.
         preenchido = original.notna() & original.astype("string").str.strip().ne("").fillna(False)
         if (preenchido & ~np.isfinite(numero)).any():
             raise ValueError(f"Valor inválido em {coluna}")
+        if coluna == CAMPO_MERITO and (numero < 0).any():
+            raise ValueError(f"Valor negativo em {coluna}")
         dados[coluna] = numero
     if not dados["val_verifgeracao"].notna().any():
         raise ValueError("Arquivo sem nenhum registro de geração verificada")
@@ -87,7 +93,10 @@ def ler_snapshot_mes(competencia, manifesto, raiz=None):
     if len(payload) != meta["bytes"] or sha256(payload) != meta["sha256"]:
         raise ValueError(f"Arquivo térmico divergente do manifesto: {chave}")
     dados = pd.read_parquet(BytesIO(payload), engine="pyarrow")
-    if (list(dados.columns) != COLUNAS_SNAPSHOT or len(dados) != meta["rows"]
+    if (list(dados.columns) not in (COLUNAS_LEGADAS, COLUNAS_SNAPSHOT) or len(dados) != meta["rows"]
             or dados.empty or not dados[INSTANTE].dt.to_period("M").eq(competencia).all()):
         raise ValueError(f"Conteúdo térmico fora do contrato: {chave}")
+    # Snapshots anteriores continuam usáveis no Panorama, sem estimar mérito.
+    if CAMPO_MERITO not in dados:
+        dados[CAMPO_MERITO] = np.nan
     return dados
