@@ -1,7 +1,15 @@
 """Panorama térmico do ONS e cruzamento descritivo com os cortes ENE."""
+import json
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
+from plotly.colors import sample_colorscale
+from shapely.geometry import shape
+from shapely.ops import unary_union
 import streamlit as st
 
 from .cobertura_mensal import validar_intervalo
@@ -120,6 +128,136 @@ def numero(valor, casas=1):
     return f"{valor:,.{casas}f}".translate(str.maketrans(",.", ".,"))
 
 
+ORDEM_MAPA = ("N", "NE", "S", "SE")
+ESCALA_TERMICA = [[0, "#eef5fb"], [0.24, "#b8d6ef"], [0.55, "#5795cb"], [1, "#123e70"]]
+CODIGOS_UF = {
+    # Referência esquemática por UF, não fronteira elétrica ou cobertura municipal.
+    "N": {"13", "14", "15", "16", "17", "21"},
+    "NE": {"22", "23", "24", "25", "26", "27", "28", "29"},
+    "SE": {"11", "12", "31", "32", "33", "35", "50", "51", "52", "53"},
+    "S": {"41", "42", "43"},
+}
+MALHA_ESTADOS = Path(__file__).resolve().parents[1] / "assets" / "geo" / "estados_brasil.geojson"
+CENTROS_MAPA = {"N": (-58.6, -4), "NE": (-40.3, -9), "S": (-52.0, -28.4), "SE": (-49.5, -16)}
+
+
+@lru_cache(maxsize=1)
+def geometrias_subsistemas():
+    features = json.loads(MALHA_ESTADOS.read_text(encoding="utf-8"))["features"]
+    estados = {}
+    for feature in features:
+        uf = str(feature["properties"]["cod_uf"])
+        geom = shape(feature["geometry"]).buffer(0)
+        estados.setdefault(uf, []).append(geom)
+    return {
+        sistema: unary_union([g for uf in codigos for g in estados[uf]]).simplify(
+            0.11, preserve_topology=True)
+        for sistema, codigos in CODIGOS_UF.items()
+    }
+
+
+def preparar_visao_despacho(horario, inicio, fim):
+    """GWh acumulados e médias na mesma hora de cada dia; nunca imputa ausências."""
+    grade = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+    por_hora = (horario.pivot(index=INSTANTE, columns=SUBSISTEMA, values=GERACAO)
+                .reindex(index=grade, columns=ORDEM_MAPA))
+    cobertura = por_hora.notna()
+    totais = (por_hora.sum(min_count=len(grade)) / 1000).reindex(ORDEM_MAPA)
+    medias = por_hora.groupby(por_hora.index.hour).mean().reindex(range(24))
+    completas = cobertura.groupby(cobertura.index.hour).all().reindex(range(24))
+    return totais, medias.where(completas).T
+
+
+def figura_mapa_despacho(totais):
+    fig = go.Figure()
+    limite = max(0, float(totais.max())) if totais.notna().any() else 0
+    teto_legenda = limite or 1
+    for sistema, geom in geometrias_subsistemas().items():
+        valor = totais[sistema]
+        cor = (sample_colorscale(ESCALA_TERMICA, [float(np.clip(valor / teto_legenda, 0, 1))])[0]
+               if pd.notna(valor) else "#e2e8f0")
+        poligonos = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
+        x, y = [], []
+        for poligono in poligonos:
+            lon, lat = poligono.exterior.coords.xy
+            x.extend([*lon, None])
+            y.extend([*lat, None])
+        texto = f"{REGIAO[sistema]} ({sistema})<br>{numero(valor)} GWh" if pd.notna(valor) else f"{sistema}<br>Sem dados"
+        fig.add_trace(go.Scatter(x=x, y=y, mode="lines", fill="toself", fillcolor=cor,
+                                 line=dict(color="white", width=1.1), name=sistema,
+                                 text=texto, hoverinfo="text", hoveron="fills",
+                                 showlegend=False))
+    for sistema in ORDEM_MAPA:
+        lon, lat = CENTROS_MAPA[sistema]
+        valor = totais[sistema]
+        texto = f"{REGIAO[sistema]} ({sistema})<br>{numero(valor)} GWh" if pd.notna(valor) else f"{sistema}<br>Sem dados"
+        fig.add_trace(go.Scatter(x=[lon], y=[lat], mode="text", text=[sistema],
+                                 textfont=dict(size=14, color="white" if pd.notna(valor)
+                                               and valor / teto_legenda > 0.57 else "#172f49"),
+                                 hovertext=[texto], hoverinfo="text", showlegend=False))
+    if limite:
+        # Uma única escala para os quatro polígonos, sem mapas-base externos.
+        fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", hoverinfo="skip",
+                                 showlegend=False, marker=dict(
+            color=[0], colorscale=ESCALA_TERMICA, cmin=0, cmax=limite, showscale=True,
+            colorbar=dict(title="GWh", thickness=11, len=0.74, x=1.0))))
+    fig.update_xaxes(visible=False, fixedrange=True, range=[-75, -33])
+    fig.update_yaxes(visible=False, fixedrange=True, range=[-35, 6],
+                     scaleanchor="x", scaleratio=1)
+    fig.update_layout(height=298, margin=dict(l=2, r=5, t=5, b=5),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    return fig
+
+
+def figura_heatmap_despacho(medias):
+    horas = [f"{h:02d}h" for h in range(24)]
+    fig = go.Figure(go.Heatmap(
+        x=horas, y=list(ORDEM_MAPA), z=medias.reindex(ORDEM_MAPA).to_numpy(),
+        colorscale=ESCALA_TERMICA, zmin=0, hoverongaps=False, xgap=2, ygap=2,
+        colorbar=dict(title="MW", thickness=13),
+        hovertemplate="Subsistema %{y} · %{x}<br>%{z:,.1f} MW médios<extra></extra>",
+    ))
+    fig.update_xaxes(title="Hora do dia (Brasília)", tickmode="array", tickvals=horas[::2],
+                     ticktext=horas[::2], fixedrange=True)
+    fig.update_yaxes(title=None, autorange="reversed", fixedrange=True)
+    fig.update_layout(height=225, margin=dict(l=14, r=14, t=8, b=46), separators=",.",
+                      plot_bgcolor="#f2f4f6")
+    return fig
+
+
+def painel_despacho(horario, base, inicio, fim, selecionar):
+    totais, medias = preparar_visao_despacho(horario, inicio, fim)
+    mensal = (base.groupby(base[INSTANTE].dt.to_period("M"))[GERACAO].sum(min_count=1)
+              .reindex(pd.period_range(inicio, fim, freq="M")) / 1000)
+    rotulo = "SIN" if selecionar == "SIN" else REGIAO[selecionar]
+    col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
+    with col_evolucao:
+        with st.container(border=True):
+            st.subheader("Evolução mensal do despacho térmico")
+            st.caption(f"{rotulo} · Geração verificada pelo ONS (GWh)")
+            meses = mensal.index.to_timestamp()
+            fig = go.Figure(go.Bar(x=meses, y=mensal.to_numpy(), marker_color=CORES[GERACAO],
+                                   hovertemplate="%{x|%m/%Y}<br>%{y:,.1f} GWh<extra></extra>"))
+            fig.update_xaxes(tickformat="%m/%Y", title=None, tickangle=-30,
+                             nticks=min(12, max(1, len(meses))))
+            fig.update_yaxes(title="GWh", rangemode="tozero")
+            fig.update_layout(height=298, margin=dict(l=10, r=10, t=8, b=16), separators=",.",
+                              bargap=0.30)
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    with col_mapa:
+        with st.container(border=True):
+            st.subheader("Despacho por subsistema")
+            st.caption("Total do período (GWh) · Mapa esquemático por UF")
+            st.plotly_chart(figura_mapa_despacho(totais), width="stretch",
+                            config={"displayModeBar": False})
+    with st.container(border=True):
+        st.subheader("Perfil horário do despacho por subsistema")
+        st.caption("Média da geração verificada (MW) para cada hora do dia, considerando todos os dias do período.")
+        st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
+                        config={"displayModeBar": False})
+
+
+
 def panorama(horario, usinas, inicio, fim):
     selecionar = st.selectbox("Subsistema", ["SIN", *SUBSISTEMAS], key="term_panorama_sistema",
                               format_func=lambda s: REGIAO.get(s, s))
@@ -129,6 +267,7 @@ def panorama(horario, usinas, inicio, fim):
     if base.empty:
         st.info("Sem horas válidas para o recorte térmico selecionado.")
         return
+    painel_despacho(horario, base, inicio, fim, selecionar)
     esperadas = int(((fim + 1).start_time - inicio.start_time) / pd.Timedelta(hours=1))
     kpis = st.columns(3)
     kpis[0].metric("Geração térmica verificada", f"{numero(base[GERACAO].sum() / 1000)} GWh")
@@ -141,15 +280,16 @@ def panorama(horario, usinas, inicio, fim):
     st.caption("O despacho fora do mérito (val_despfom) é uma ordem do ONS, "
                "não geração medida. Exclui inflexibilidade fora do mérito e exportação. "
                f"Campo disponível em {numero(base[FOM].notna().sum(), 0)} de {numero(len(base), 0)} horas.")
-    mensal = (base.assign(Mês=base[INSTANTE].dt.to_period("M"))
-              .groupby("Mês")[colunas].sum(min_count=1) / 1000)
-    completo_fom = base[FOM].notna().groupby(base[INSTANTE].dt.to_period("M")).all()
-    mensal[FOM] = mensal[FOM].where(completo_fom)
-    mensal = mensal.reindex(pd.period_range(inicio, fim, freq="M"))
-    mensal.index = mensal.index.strftime("%m/%Y")
-    with st.container(border=True):
-        st.subheader("Evolução mensal da geração")
-        exibir_grafico(mensal.rename_axis("Mês").reset_index(), "Mês", colunas, "GWh", "Mês", "bar")
+    meses = base[INSTANTE].dt.to_period("M")
+    mensal_fom = base.groupby(meses)[FOM].sum(min_count=1).where(base[FOM].notna().groupby(meses).all())
+    if mensal_fom.notna().any():
+        serie_fom = (mensal_fom.reindex(pd.period_range(inicio, fim, freq="M")) / 1000).rename(FOM)
+        serie_fom.index = serie_fom.index.strftime("%m/%Y")
+        with st.container(border=True):
+            st.subheader("Evolução mensal do despacho fora da ordem de mérito")
+            st.caption("Somente meses com o campo publicado em todas as horas do recorte.")
+            exibir_grafico(serie_fom.rename_axis("Mês").reset_index(), "Mês", [FOM],
+                          "GWh", "Mês", "bar")
     if selecionar != "SIN":
         usinas = usinas[usinas[SUBSISTEMA].eq(selecionar)]
     # Ranking por usina no recorte: uma usina não deve repetir se o nome mudou.

@@ -44,3 +44,27 @@ def test_cruzamento_usa_intersecao_das_fontes():
     cruzado = t.cruzar_horas(base, [corte.iloc[:2], corte.iloc[1:]])
     assert cruzado[t.INSTANTE].tolist() == [horas[1]]
     assert cruzado[t.CORTE].tolist() == [20.]
+
+
+def test_painel_despacho_distribui_energia_e_preserva_lacuna():
+    import pandas as pd
+    from src import pagina_termicas as t
+    mes = pd.Period("2024-02", "M")
+    grade = pd.date_range(mes.start_time, (mes + 1).start_time, freq="h", inclusive="left")
+    base = pd.DataFrame([(h, sub, 100 * (k + 1) + h.hour) for h in grade
+                         for k, sub in enumerate(t.ORDEM_MAPA)],
+                        columns=(t.INSTANTE, t.SUBSISTEMA, t.GERACAO))
+    totais, medias = t.preparar_visao_despacho(base, mes, mes)
+    assert list(medias.index) == ["N", "NE", "S", "SE"]
+    assert medias.shape == (4, 24)
+    assert medias.loc["SE", 22] == 422
+    assert totais.loc["N"] == pytest.approx(77.604)
+    assert all(geom.is_valid and not geom.is_empty for geom in t.geometrias_subsistemas().values())
+    assert len(set().union(*t.CODIGOS_UF.values())) == 27
+    fig_mapa = t.figura_mapa_despacho(totais)
+    assert {trace.name for trace in fig_mapa.data if trace.fill == "toself"} == set(t.ORDEM_MAPA)
+    assert fig_mapa.data[-1].marker.cmax == totais.max()
+    assert list(t.figura_heatmap_despacho(medias).data[0].x)[-1] == "23h"
+    totais, medias = t.preparar_visao_despacho(base.drop(index=0), mes, mes)
+    assert pd.isna(totais.loc["N"]) and pd.isna(medias.loc["N", 0])
+    assert medias.loc["NE", 0] == 200
