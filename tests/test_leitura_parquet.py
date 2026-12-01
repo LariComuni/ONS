@@ -105,16 +105,27 @@ def test_pyarrow_python_version_markers():
         assert len(selected) == 1
         assert str(selected[0].specifier) == pin
 
-def test_year_filters_capped():
-    from pathlib import Path
-    app = (Path(__file__).resolve().parents[1]/"app.py").read_text()
-    import ast
-    filters = [n.value for n in ast.walk(ast.parse(app)) if isinstance(n, ast.Assign)
-               and any(isinstance(t, ast.Name) and t.id == "anos_disponiveis" for t in n.targets)]
-    assert filters
-    bound = ast.parse("min(ultimo_ano_completo, 2026) + 1", mode="eval").body
-    for expression in filters:
-        ranges = [n for n in ast.walk(expression) if isinstance(n, ast.Call)
-                  and isinstance(n.func, ast.Name) and n.func.id == "range"]
-        assert ranges
-        assert all(len(n.args) > 1 and ast.dump(n.args[1]) == ast.dump(bound) for n in ranges)
+def test_year_filters_capped(tmp_path):
+    # Test the publication contract, independently of the calendar and Git data.
+    from datetime import date
+    from src.cobertura_mensal import SUBSISTEMAS, competencias_pagina, competencias_snapshot, grade
+
+    pasta = tmp_path / "curtailment"
+    (pasta / "EOL").mkdir(parents=True)
+    manifesto = {"schema_version": 1, "files": {}}
+    for valor in ("2026-12", "2027-01"):
+        mes = pd.Period(valor, "M")
+        grade_esperada = grade(mes, 30)
+        dados = pd.DataFrame([(hora, sub) for hora in grade_esperada for sub in SUBSISTEMAS],
+                             columns=("din_instante", "id_subsistema"))
+        dados["val_curtailment"] = dados["val_geracao_esperada"] = 0.0
+        chave = f"EOL/{mes}.parquet"
+        caminho = pasta / chave
+        dados.to_parquet(caminho)
+        manifesto["files"][chave] = {"bytes": caminho.stat().st_size, "rows": len(dados),
+                                     "min_timestamp": str(grade_esperada[0]),
+                                     "max_timestamp": str(grade_esperada[-1])}
+    (pasta / "manifest.json").write_text(json.dumps(manifesto))
+    cobertura = {"EOL": competencias_snapshot("EOL", raiz=tmp_path)}
+    permitidos = competencias_pagina(date(2027, 3, 1), ("EOL",), cobertura)
+    assert permitidos == {pd.Period("2026-12", "M")}

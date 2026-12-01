@@ -7,7 +7,7 @@ Regras das bases:
 - subestações: cadastro mais atual disponível;
 - linhas de transmissão: cadastro mais atual disponível.
 """
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from io import BytesIO
 import re
@@ -2607,29 +2607,12 @@ def obter_ultima_competencia_completa(
     )
 
 
-def obter_meses_disponiveis(
-    ano,
-    ultimo_ano_completo,
-    ultimo_mes_completo,
-):
-    """
-    Retorna os meses permitidos para o ano selecionado.
-    """
+def obter_meses_disponiveis(ano, ultimo_ano_completo, ultimo_mes_completo):
+    return sorted(p.month for p in competencias_disponiveis if p.year == ano)
 
-    if ano < ultimo_ano_completo:
-        return list(
-            range(1, 13)
-        )
 
-    if ano == ultimo_ano_completo:
-        return list(
-            range(
-                1,
-                ultimo_mes_completo + 1,
-            )
-        )
-
-    return []
+def obter_anos_disponiveis():
+    return sorted({p.year for p in competencias_disponiveis})
 
 
 def formatar_mes(
@@ -2689,32 +2672,22 @@ def validar_periodo_interface(
     Valida um período que pode abranger mais de um ano.
     """
 
-    competencia_inicial = (
-        ano_inicial,
-        mes_inicial,
-    )
+    inicio = pd.Period(year=ano_inicial, month=mes_inicial, freq="M")
+    fim = pd.Period(year=ano_final, month=mes_final, freq="M")
+    validar_intervalo(competencias_disponiveis, inicio, fim)
 
-    competencia_final = (
-        ano_final,
-        mes_final,
-    )
 
-    ultima_competencia_completa = (
-        ultimo_ano_completo,
-        ultimo_mes_completo,
-    )
+from src.cobertura_mensal import (
+    competencias_pagina, competencias_pld, competencias_snapshot, estado_dados,
+    estados_fonte, validar_intervalo,
+)
+from src.dados_pld import PASTA_PLD
 
-    if competencia_inicial > competencia_final:
-        raise ValueError(
-            "A competência inicial não pode ser posterior "
-            "à competência final."
-        )
 
-    if competencia_final > ultima_competencia_completa:
-        raise ValueError(
-            "A competência final selecionada ainda não "
-            "está completamente disponível."
-        )
+@st.cache_data(show_spinner=False, max_entries=20)
+def cobertura_fonte_cache(fonte, estado):
+    return competencias_pld() if fonte == "PLD" else competencias_snapshot(fonte)
+
 
 from src.leitura_parquet import INICIO_COBERTURA_UFV, identidade_snapshot
 
@@ -2881,12 +2854,7 @@ def renderizar_filtros_subsistemas(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            min(ultimo_ano_completo, 2026) + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -3047,12 +3015,7 @@ def renderizar_filtros_ativos_elera(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            min(ultimo_ano_completo, 2026) + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -3205,12 +3168,7 @@ def renderizar_filtros_cp45(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            min(ultimo_ano_completo, 2026) + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -7260,7 +7218,7 @@ def renderizar_pagina_cp45(
                     # BASES
                     # ------------------------------------
 
-                    df_pld, _ = carregar_pld_cp45_aplicacao()
+                    df_pld, _ = carregar_pld_cp45_aplicacao(estado_dados(PASTA_PLD, "*.csv"))
                     df_pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
                     df_ativos_cenarios_cp45 = preparar_cp45_mensal(
                         filtros_cp45["ano_inicial"],
@@ -7798,7 +7756,7 @@ def renderizar_pagina_cp45(
             if st.button("Preparar Excel", key="cp45_preparar_excel"):
                 try:
                     with texto_exportacao, st.spinner("Preparando o Excel da CP45..."):
-                        df_pld, _ = carregar_pld_cp45_aplicacao()
+                        df_pld, _ = carregar_pld_cp45_aplicacao(estado_dados(PASTA_PLD, "*.csv"))
                         pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
                         from src.analise_cp45 import filtrar_base_cp45, filtrar_base_fonte_cp45
 
@@ -7927,7 +7885,7 @@ def preparar_exportacao_detalhada_elera_aplicacao(df_curtailment,recorte_selecio
 # FUNCOES COM CACHE: BASES DE PLD DA CP45
 
 @st.cache_data(show_spinner=False)
-def carregar_pld_cp45_aplicacao():
+def carregar_pld_cp45_aplicacao(estado):
     """
     Carrega e trata os arquivos anuais de PLD
     armazenados no repositório.
@@ -8221,7 +8179,9 @@ def formatar_percentual(
 # COMPETÊNCIA MAIS RECENTE
 # ============================================================
 
-hoje = date.today()
+from zoneinfo import ZoneInfo
+
+hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 (
     ultimo_ano_completo,
@@ -8403,6 +8363,50 @@ if st.session_state.get("_snapshot_curtailment") != snapshot_atual:
         st.session_state.pop(chave, None)
     st.session_state["_snapshot_curtailment"] = snapshot_atual
 
+# O calendário impede o mês em andamento; a grade real de cada base
+# impede meses ausentes e intervalos com lacunas, inclusive dentro do histórico.
+chave_de_fonte = {
+    "mapa": "opcao_fonte", "subsistemas": "subsistemas_opcao_fonte",
+    "ativos_elera": "ativos_elera_opcao_fonte",
+}
+if pagina_ativa == "cp45":
+    fontes_obrigatorias = ("EOL", "UFV", "EVT", "PLD")
+elif pagina_ativa == "termicas":
+    comparando = st.session_state.get("term_visao") == "Curtailment × térmicas"
+    fontes_comparacao = st.session_state.get("term_compara_fonte", ("EOL", "UFV"))
+    fontes_obrigatorias = ("TERMICAS", *fontes_comparacao) if comparando else ("TERMICAS",)
+else:
+    escolha = st.session_state.get(chave_de_fonte.get(pagina_ativa, "opcao_fonte"))
+    fontes_obrigatorias = OPCOES_FONTES.get(escolha, OPCOES_FONTES[next(iter(OPCOES_FONTES))])
+
+cobertura = {
+    f: cobertura_fonte_cache(f, estado_dados(PASTA_PLD, "*.csv") if f == "PLD" else estados_fonte(f))
+    for f in fontes_obrigatorias
+}
+competencias_disponiveis = competencias_pagina(hoje, fontes_obrigatorias, cobertura)
+if not competencias_disponiveis and pagina_ativa != "termicas":
+    st.info("Não há meses completos disponíveis para esta análise.")
+    if pagina_ativa in chave_de_fonte:
+        st.selectbox("Tipo de fonte", list(OPCOES_FONTES), key=chave_de_fonte[pagina_ativa])
+    st.stop()
+
+# Protege contra períodos aplicados antes de uma revisão/correção do snapshot.
+chaves_filtro = {
+    "mapa": ("periodo_selecionado", "dados_pipeline", "periodo_processado"),
+    "subsistemas": ("filtros_subsistemas", "dados_subsistemas", "periodo_processado_subsistemas"),
+    "ativos_elera": ("filtros_ativos_elera", "dados_ativos_elera", "periodo_processado_ativos_elera"),
+    "cp45": ("filtros_cp45", "df_ativos_cenarios_cp45"),
+}
+chaves = chaves_filtro.get(pagina_ativa, ())
+if chaves and (aplicado := st.session_state.get(chaves[0])) is not None:
+    try:
+        inicio = pd.Period(year=aplicado["ano_inicial"], month=aplicado["mes_inicial"], freq="M")
+        fim = pd.Period(year=aplicado["ano_final"], month=aplicado["mes_final"], freq="M")
+        validar_intervalo(competencias_disponiveis, inicio, fim)
+    except (KeyError, ValueError, TypeError):
+        for chave in chaves:
+            st.session_state.pop(chave, None)
+
 # ============================================================
 # CONTEÚDO DA ABA SUBSISTEMAS
 # ============================================================
@@ -8442,17 +8446,12 @@ if pagina_ativa == "cp45":
 if pagina_ativa == "termicas":
     from src.pagina_termicas import renderizar_pagina_termicas
 
-    renderizar_pagina_termicas(ultimo_ano_completo, ultimo_mes_completo, snapshot_atual)
+    renderizar_pagina_termicas(competencias_disponiveis, snapshot_atual)
     st.stop()
 # ============================================================
 # FILTROS SUSPENSOS DO MAPA
 # ============================================================
-anos_disponiveis = list(
-    range(
-        ANO_MINIMO,
-        min(ultimo_ano_completo, 2026) + 1,
-    )
-)
+anos_disponiveis = obter_anos_disponiveis()
 
 with st.container(
     border=True,
