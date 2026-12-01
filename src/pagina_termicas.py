@@ -291,13 +291,10 @@ def painel_despacho(horario, inicio, fim):
         st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
         st.plotly_chart(figura_mapa_despacho(totais), width="stretch",
                         config=CONFIG_GRAFICOS, key="term_mapa_grafico")
-        st.caption("Total do período (GWh) · Mapa esquemático por UF")
     with st.container(border=True, key="card_perfil_termicas"):
         st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>')
         st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
                         config=CONFIG_GRAFICOS, key="term_perfil_grafico")
-        st.caption("Média da geração verificada para cada hora do dia (Brasília), "
-                   "considerando todos os dias do período. Células em branco indicam ausência de dados.")
 
 
 def panorama(horario, usinas, inicio, fim):
