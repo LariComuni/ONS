@@ -1,0 +1,65 @@
+name: Atualizar bases Térmicas
+
+on:
+  schedule:
+    - cron: '7 10 * * 1' # Segundas-feiras, 07:07 em Brasília.
+  workflow_dispatch:
+    inputs:
+      inicio:
+        description: 'Mês inicial YYYY-MM (2024–2026; vazio = recente)'
+        required: false
+        type: string
+      fim:
+        description: 'Mês final YYYY-MM (preencher junto com início)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-termicas-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-evt.txt
+      - name: Instalar dependências do coletor
+        run: python -m pip install -r requirements-evt.txt pytest==8.3.5
+      - name: Testar contrato térmico
+        run: python -m pytest tests/test_atualizar_termicas.py -q
+      - name: Coletar e validar Parquets do ONS
+        env:
+          MES_INICIAL: ${{ inputs.inicio }}
+          MES_FINAL: ${{ inputs.fim }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--meses-fechados 3)
+          if [[ -n "$MES_INICIAL" || -n "$MES_FINAL" ]]; then
+            args=(--inicio "$MES_INICIAL" --fim "$MES_FINAL")
+          fi
+          python scripts/atualizar_termicas.py "${args[@]}"
+      - name: Publicar snapshot térmico validado
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! -d data/termicas ]]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/termicas
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "data: atualizar snapshot mensal de térmicas"
+          git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
