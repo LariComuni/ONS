@@ -306,18 +306,6 @@ def panorama(horario, usinas, inicio, fim):
     if base.empty:
         st.info("Sem horas válidas em comum entre os quatro subsistemas.")
         return
-    esperadas = int(((fim + 1).start_time - inicio.start_time) / pd.Timedelta(hours=1))
-    kpis = st.columns(3)
-    kpis[0].metric("Geração térmica verificada", f"{numero(base[GERACAO].sum() / 1000)} GWh")
-    fom = base[FOM].sum() if base[FOM].notna().all() else np.nan
-    kpis[1].metric("Despacho fora da ordem de mérito",
-                   f"{numero(fom / 1000)} GWh" if pd.notna(fom) else "Sem dados")
-    kpis[2].metric("Horas com dados térmicos", f"{numero(len(base), 0)} / {numero(esperadas, 0)}")
-    st.caption(f"Dados de {base[INSTANTE].min():%d/%m/%Y %H:%M} a "
-               f"{base[INSTANTE].max():%d/%m/%Y %H:%M}.")
-    st.caption("O despacho fora do mérito (val_despfom) é uma ordem do ONS, "
-               "não geração medida. Exclui inflexibilidade fora do mérito e exportação. "
-               f"Campo disponível em {numero(base[FOM].notna().sum(), 0)} de {numero(len(base), 0)} horas.")
     # Ranking por usina no recorte: uma usina não deve repetir se o nome mudou.
     if not usinas.empty:
         ranking = (usinas.groupby([SUBSISTEMA, "_usina_id"], observed=True)
