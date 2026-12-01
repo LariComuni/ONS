@@ -53,8 +53,6 @@ def tratar_termicas(dados, periodo):
         preenchido = original.notna() & original.astype("string").str.strip().ne("").fillna(False)
         if (preenchido & ~np.isfinite(numero)).any():
             raise ValueError(f"Valor inválido em {coluna}")
-        if coluna == CAMPO_MERITO and (numero < 0).any():
-            raise ValueError(f"Valor negativo em {coluna}")
         dados[coluna] = numero
     if not dados["val_verifgeracao"].notna().any():
         raise ValueError("Arquivo sem nenhum registro de geração verificada")
