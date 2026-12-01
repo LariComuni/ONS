@@ -55,7 +55,8 @@ def baixar(session, mes):
 
 def tratar(payload, mes):
     arquivo = pq.ParquetFile(BytesIO(payload))
-    colunas = [c for c in t.CAMPOS_TERMICOS if c != "val_despfom" or c in arquivo.schema.names]
+    colunas = [c for c in (*t.CAMPOS_TERMICOS, t.CAMPO_MERITO)
+               if c not in t.CAMPOS_OPCIONAIS or c in arquivo.schema.names]
     bruto = arquivo.read(columns=colunas).to_pandas()
     return t.tratar_termicas(bruto, mes), "val_despfom" in colunas
 
@@ -116,6 +117,7 @@ def executar(output, meses, atual, loader=baixar):
                               "min_timestamp": hora.min().isoformat(), "max_timestamp": hora.max().isoformat(),
                               "hours_by_subsystem": {str(s): int(n) for s, n in horas_sub.items()},
                               "has_out_of_merit_dispatch": tem_fom,
+                              "null_verified_merit_above_inflexibility": int(dados[t.CAMPO_MERITO].isna().sum()),
                               "null_verified_generation": int(dados["val_verifgeracao"].isna().sum()),
                               "null_out_of_merit_dispatch": int(dados["val_despfom"].isna().sum())}
         manifesto = {"schema_version": 1, "dataset": "TERMICAS", "interval_minutes": 60,
