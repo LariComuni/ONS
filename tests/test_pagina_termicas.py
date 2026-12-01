@@ -64,7 +64,33 @@ def test_painel_despacho_distribui_energia_e_preserva_lacuna():
     fig_mapa = t.figura_mapa_despacho(totais)
     assert {trace.name for trace in fig_mapa.data if trace.fill == "toself"} == set(t.ORDEM_MAPA)
     assert fig_mapa.data[-1].marker.cmax == totais.max()
-    assert list(t.figura_heatmap_despacho(medias).data[0].x)[-1] == "23h"
+    assert list(t.figura_heatmap_despacho(medias).data[0].x)[-1] == 23
     totais, medias = t.preparar_visao_despacho(base.drop(index=0), mes, mes)
     assert pd.isna(totais.loc["N"]) and pd.isna(medias.loc["N", 0])
     assert medias.loc["NE", 0] == 200
+
+
+def test_mensal_termicas_empilha_todos_e_filtra_so_serie():
+    mes = pd.Period("2026-10", "M")
+    horas = pd.date_range(mes.start_time, periods=744, freq="h")
+    horario = pd.DataFrame([(h, sub, 100.0) for h in horas for sub in t.ORDEM_MAPA],
+                           columns=[t.INSTANTE, t.SUBSISTEMA, t.GERACAO])
+    sin = t.figura_mensal_despacho(horario, mes, mes, "SIN")
+    assert sin.layout.barmode == "stack"
+    assert [serie.name for serie in sin.data] == ["N", "NE", "SE", "S"]
+    assert sum(serie.y[0] for serie in sin.data) == pytest.approx(297.6)
+    ne = t.figura_mensal_despacho(horario, mes, mes, "NE")
+    assert len(ne.data) == 1 and ne.data[0].name == "NE"
+    assert ne.data[0].y[0] == pytest.approx(74.4)
+    incompleto = t.figura_mensal_despacho(horario.iloc[1:], mes, mes, "N")
+    assert pd.isna(incompleto.data[0].y[0])
+
+
+def test_carregar_termicas_soma_registros_antes_das_agregacoes(monkeypatch):
+    inicio, fim = pd.Period("2026-09", "M"), pd.Period("2026-10", "M")
+    compacto = pd.DataFrame({"teste": [1]})
+    monkeypatch.setattr(t, "ler_termicas_mes",
+                        lambda m, *args: (compacto, compacto, 300 if m == inicio else 400))
+    horario, ranking, registros, faltantes = t.carregar_termicas(inicio, fim, {}, "snapshot")
+    assert len(horario) == len(ranking) == 2
+    assert registros == 700 and not faltantes
