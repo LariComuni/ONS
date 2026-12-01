@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.colors import sample_colorscale
+from plotly.subplots import make_subplots
 from shapely.geometry import shape
 from shapely.ops import unary_union
 import streamlit as st
@@ -384,6 +385,78 @@ def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
                "causou o corte nem que poderia ter sido substituída.")
 
 
+def dia_maior_corte_ene(base):
+    """Escolhe pelo volume total de ENE (em empate, prefere o dia mais recente)."""
+    por_dia = base.groupby(base[INSTANTE].dt.date, sort=True)[CORTE].sum(min_count=1)
+    return por_dia.iloc[::-1].idxmax()
+
+
+def figura_linha_tempo_ene(detalhe):
+    """Um eixo de horas compartilhado, com uma escala de MWh para cada série."""
+    horas = pd.Index(range(24), name="Hora")
+    dados = detalhe.set_index(detalhe[INSTANTE].dt.hour).reindex(horas)
+    figura = make_subplots(
+        rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.15,
+        subplot_titles=("Curtailment energético (ENE)",
+                        "Geração térmica por mérito acima da inflexibilidade"),
+    )
+    for linha, serie in enumerate((CORTE, MERITO), start=1):
+        trace = go.Bar if serie == CORTE else go.Scatter
+        estilo = ({"marker_color": CORES[serie], "width": 0.68} if serie == CORTE else
+                  {"mode": "lines+markers", "line": {"color": CORES[serie], "width": 2.5},
+                   "marker": {"size": 5}, "connectgaps": False})
+        figura.add_trace(trace(
+            x=horas.tolist(), y=dados[serie].tolist(), name=serie,
+            hovertemplate="%{y:,.1f} MWh<extra>" + serie + "</extra>", **estilo,
+        ), row=linha, col=1)
+
+    # Ambas as séries usam o mesmo eixo para sincronizar o hover, além do zoom.
+    figura.update_traces(xaxis="x2")
+
+    # A faixa cobre exatamente a hora coincidente; une horas consecutivas.
+    simultaneas = (dados[CORTE].gt(0) & dados[MERITO].gt(0)).to_numpy()
+    limites = np.flatnonzero(np.diff(np.r_[False, simultaneas, False]))
+    for inicio, fim in zip(limites[::2], limites[1::2]):
+        figura.add_vrect(
+            x0=float(inicio - 0.5), x1=float(fim - 0.5), row="all", col=1, exclude_empty_subplots=False,
+            fillcolor="#F5C35B", opacity=0.30, line_width=0, layer="below",
+        )
+
+    # Mesma margem e intervalo, sem sugerir que as escalas verticais são iguais.
+    figura.update_yaxes(title_text="MWh", rangemode="tozero", tickformat=",.0f")
+    figura.update_xaxes(
+        range=[-0.5, 23.5], tickvals=list(range(24)),
+        ticktext=[f"{h:02d}h" for h in range(24)], tickangle=0,
+    )
+    figura.update_xaxes(title_text="Horário de Brasília", row=2, col=1)
+    figura.update_annotations(x=0, xanchor="left", font_size=14)
+    figura.update_layout(
+        height=480, margin=dict(l=52, r=14, t=34, b=50), showlegend=False,
+        hovermode="x unified", hoversubplots="axis", separators=",.",
+    )
+    return figura
+
+
+def exibir_linha_tempo_ene(base, selecionar, fontes):
+    with st.container(border=True):
+        st.subheader("Linha do tempo: corte ENE × geração térmica")
+        dias = sorted(base[INSTANTE].dt.date.unique())
+        escopo = (dias[0], dias[-1], selecionar, fontes)
+        if st.session_state.get("_term_escopo_linha_tempo") != escopo:
+            st.session_state.pop("term_dia_linha_tempo", None)
+            st.session_state["_term_escopo_linha_tempo"] = escopo
+        dia = st.selectbox("Dia da comparação", dias, index=dias.index(dia_maior_corte_ene(base)),
+                           format_func=lambda d: d.strftime("%d/%m/%Y"), key="term_dia_linha_tempo")
+        detalhe = base[base[INSTANTE].dt.date.eq(dia)]
+        coincidentes = int((detalhe[CORTE].gt(0) & detalhe[MERITO].gt(0)).sum())
+        st.caption(
+            f"Faixas amarelas: {coincidentes} de 24 horas com corte ENE e geração térmica "
+            "por mérito acima da inflexibilidade. Os gráficos têm escalas verticais independentes."
+        )
+        st.plotly_chart(figura_linha_tempo_ene(detalhe), width="stretch",
+                        config={"displayModeBar": False})
+
+
 def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
     if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
         st.info("Selecione um período a partir de abril/2024 para comparar com solar.")
@@ -400,6 +473,7 @@ def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
         st.info("Não há cobertura completa de geração por mérito acima da inflexibilidade "
                 "neste recorte. Valores ausentes não são tratados como zero.")
         return
+    exibir_linha_tempo_ene(base, selecionar, fontes)
     n = len(base)
     st.caption(f"Horas em comum de {base[INSTANTE].min():%d/%m/%Y %H:%M} a "
                f"{base[INSTANTE].max():%d/%m/%Y %H:%M}.")
@@ -428,14 +502,6 @@ def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
                    "O corte soma os dois intervalos de 30 minutos em MWh; "
                    "na média horária do gráfico, apresenta-se a potência equivalente em MW.")
         exibir_grafico(perfil, "Hora", colunas, "MW médios", "Hora do dia")
-    with st.container(border=True):
-        st.subheader("Série horária do dia")
-        dias = sorted(base[INSTANTE].dt.date.unique())
-        dia = st.selectbox("Dia com dados em comum", dias, index=len(dias) - 1,
-                           format_func=lambda d: d.strftime("%d/%m/%Y"), key="term_dia")
-        detalhe = base[base[INSTANTE].dt.date.eq(dia)].assign(Hora=lambda d: d[INSTANTE].dt.hour)
-        detalhe = detalhe.set_index("Hora")[colunas].reindex(range(24)).rename_axis("Hora").reset_index()
-        exibir_grafico(detalhe, "Hora", colunas, "MW médios na hora", "Hora do dia")
 
 
 def renderizar_pagina_termicas(competencias, snapshot):
