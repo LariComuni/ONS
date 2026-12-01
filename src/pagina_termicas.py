@@ -351,7 +351,7 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
 
 def filtros_comparacao():
     col1, col2 = st.columns(2)
-    selecionar = col1.selectbox("Subsistema", SUBSISTEMAS, index=1,
+    selecionar = col1.selectbox("Subsistema dos gráficos", SUBSISTEMAS, index=1,
                                key="term_compara_sistema", format_func=REGIAO.get)
     fontes = col2.selectbox("Fonte do curtailment", [("EOL", "UFV"), ("EOL",), ("UFV",)],
                            format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar",
@@ -360,14 +360,45 @@ def filtros_comparacao():
     return selecionar, fontes
 
 
+def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
+    st.subheader("Coincidência entre corte ENE e geração térmica")
+    st.caption("Horas com geração térmica verificada entre as horas com corte ENE, "
+               "no mesmo subsistema e com a fonte selecionada.")
+    for sistema, coluna in zip(ORDEM_MAPA, st.columns(4)):
+        with coluna.container(border=True):
+            st.markdown(f"**{sistema} · {REGIAO[sistema]}**")
+            base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
+            horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
+            if faltantes or not horas.equals(esperado):
+                st.caption("Sem cobertura completa")
+                continue
+            com_corte = base[CORTE].gt(0)
+            total = int(com_corte.sum())
+            if not total:
+                st.metric("Horas com corte ENE", "0 h")
+                st.caption("Percentual não se aplica.")
+                continue
+            concomitantes = base.loc[com_corte & base[GERACAO].gt(0)]
+            n = len(concomitantes)
+            st.metric("Horas com coincidência", f"{numero(100 * n / total)}%")
+            st.caption(f"{numero(n, 0)} de {numero(total, 0)} horas com corte ENE")
+            st.caption(
+                f"Corte ENE: {numero(concomitantes[CORTE].sum())} MWh  \n"
+                f"Geração térmica: {numero(concomitantes[GERACAO].sum())} MWh"
+            )
+    st.caption("Os volumes são das horas de coincidência. Isso não indica que a geração térmica "
+               "causou o corte nem que poderia ter sido substituída.")
+
+
 def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
     if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
         st.info("Selecione um período a partir de abril/2024 para comparar com solar.")
         return
     with st.spinner("Cruzando as horas do ONS e dos Parquets de curtailment…"):
         cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
-    base = cruzado[cruzado[SUBSISTEMA].eq(selecionar)]
     esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+    exibir_coincidencia_subsistemas(cruzado, esperado, faltantes)
+    base = cruzado[cruzado[SUBSISTEMA].eq(selecionar)]
     if faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado):
         st.info("Não há cobertura completa para esta combinação de período, fonte e subsistema.")
         return
