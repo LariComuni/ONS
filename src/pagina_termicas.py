@@ -464,7 +464,10 @@ def renderizar_pagina_termicas(competencias, snapshot):
                 status.warning(str(erro))
             else:
                 with status.container():
-                    with st.spinner("Processando dados…"):
+                    with st.spinner(
+                        f"Coletando e processando os dados de {inicio:%m/%Y} a {fim:%m/%Y}. "
+                        "A primeira execução pode levar alguns minutos."
+                    ):
                         horario, usinas, registros, faltantes = carregar_termicas(
                             inicio, fim, manifesto, snapshot_termico)
                 if faltantes:
