@@ -118,6 +118,7 @@ def executar(output, meses, atual, loader=baixar):
                               "hours_by_subsystem": {str(s): int(n) for s, n in horas_sub.items()},
                               "has_out_of_merit_dispatch": tem_fom,
                               "null_verified_merit_above_inflexibility": int(dados[t.CAMPO_MERITO].isna().sum()),
+                              "negative_verified_merit_above_inflexibility": int(dados[t.CAMPO_MERITO].lt(0).sum()),
                               "null_verified_generation": int(dados["val_verifgeracao"].isna().sum()),
                               "null_out_of_merit_dispatch": int(dados["val_despfom"].isna().sum())}
         manifesto = {"schema_version": 1, "dataset": "TERMICAS", "interval_minutes": 60,
