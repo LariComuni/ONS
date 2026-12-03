@@ -7,6 +7,7 @@ materializando apenas esses perfis e os cadastros, sem guardar bases anuais.
 from datetime import date
 import pandas as pd
 from .leitura_parquet import carregar_periodo_parquet
+from .subestacoes_mapa import preparar_subestacoes_mapa
 from .enriquecimento_geografico import reduzir_fator_capacidade, enriquecer_curtailment
 from .pipeline import (validar_periodo, validar_fontes, carregar_bases_auxiliares,
                        preparar_rede_transmissao, criar_camadas_geograficas)
@@ -100,6 +101,7 @@ def preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,
         usinas, pontos, by_usina, by_usina_code, indices[0], indices[2], indices[3], indices[4])
     return {'gdf_usinas': usinas, 'gdf_pontos': pontos,
             'gdf_linhas_desenhaveis': linhas_desenhaveis, 'gdf_busca': busca,
+            'subestacoes_mapa': preparar_subestacoes_mapa(subestacoes),
             'usina_series_map': usina_map, 'ponto_series_by_latlon': ponto_map,
             'relatorios': {'bases_auxiliares': rel_aux, **rel_rede, **rel_camadas,
                 'indices_coordenadas': rel_indices,
