@@ -1,5 +1,6 @@
 """Camada cadastral de subestações, independente das séries de curtailment."""
 import re
+from collections import Counter
 from html import escape
 
 import folium
@@ -24,7 +25,8 @@ def preparar_subestacoes_mapa(cadastro):
     for coluna in ("val_latitude", "val_longitude", "val_niveltensao"):
         dados[coluna] = pd.to_numeric(dados[coluna], errors="coerce")
 
-    for _, linhas in dados.groupby("id_subestacao", sort=True):
+    ids = []
+    for id_subestacao, linhas in dados.groupby("id_subestacao", sort=True):
         validas = linhas[
             linhas["val_latitude"].between(-90, 90)
             & linhas["val_longitude"].between(-180, 180)
@@ -42,6 +44,7 @@ def preparar_subestacoes_mapa(cadastro):
         )
         tensoes = sorted(set(linhas.loc[linhas["val_niveltensao"].between(0.01, 5000), "val_niveltensao"]), reverse=True)
         texto_tensoes = " / ".join(f"{kv:g}".replace(".", ",") for kv in tensoes)
+        ids.append(str(id_subestacao).strip())
         features.append({
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [
@@ -53,6 +56,13 @@ def preparar_subestacoes_mapa(cadastro):
                 "tensoes": f"{texto_tensoes} kV" if texto_tensoes else "Não informada",
             },
         })
+    repeticoes = Counter(f["properties"]["nome"] for f in features)
+    for feature, id_subestacao in zip(features, ids):
+        props = feature["properties"]
+        nome = props["nome"]
+        props["nome_busca"] = (
+            f"{nome} ({escape(id_subestacao)})" if repeticoes[nome] > 1 else nome
+        )
     return resultado
 
 
@@ -62,7 +72,7 @@ class BuscaSubestacoes(Search):
         {% macro script(this, kwargs) %}
         const controle_{{ this.get_name() }} = new L.Control.Search({
             layer: {{ this.layer.get_name() }},
-            propertyName: 'nome',
+            propertyName: 'nome_busca',
             position: 'topright',
             textPlaceholder: 'Buscar subestação...',
             textErr: 'Subestação não encontrada',
@@ -103,5 +113,5 @@ def adicionar_subestacoes(mapa, subestacoes):
             sticky=False,
         ),
     ).add_to(mapa)
-    BuscaSubestacoes(camada, search_label="nome").add_to(mapa)
+    BuscaSubestacoes(camada, search_label="nome_busca").add_to(mapa)
     return camada
