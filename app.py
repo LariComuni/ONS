@@ -25,6 +25,8 @@ from src.mapa import (
     criar_mapa_inicial,
     criar_mapa_interativo,
 )
+from src.coleta_auxiliares import carregar_subestacoes
+from src.subestacoes_mapa import preparar_subestacoes_mapa
 from src.pipeline import preparar_dados_aplicacao
 from src.processamento_mensal_portfolio import carregar_portfolio_mensal, preparar_cp45_mensal
 from src.analise_subsistemas import (
@@ -2797,6 +2799,11 @@ def carregar_ufs_aplicacao(
 
     return carregar_malha_ufs(caminho_geojson)
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def carregar_subestacoes_mapa_inicial():
+    return preparar_subestacoes_mapa(carregar_subestacoes(timeout=8))
+
+
 def construir_mapa_aplicacao(
     dados_pipeline,
     gdf_ufs,
@@ -2833,6 +2840,7 @@ def construir_mapa_aplicacao(
         ponto_series_by_latlon=dados_pipeline[
             "ponto_series_by_latlon"
         ],
+        subestacoes_mapa=dados_pipeline.get("subestacoes_mapa"),
     )
 
     return (
@@ -8824,6 +8832,7 @@ with st.container(
             relatorio_mapa,
         ) = criar_mapa_inicial(
             gdf_ufs=gdf_ufs,
+            subestacoes_mapa=carregar_subestacoes_mapa_inicial(),
         )
 
     else:
@@ -8856,6 +8865,7 @@ with st.container(
                 relatorio_mapa,
             ) = criar_mapa_inicial(
                 gdf_ufs=gdf_ufs,
+                subestacoes_mapa=carregar_subestacoes_mapa_inicial(),
             )
 
     html_mapa = (
