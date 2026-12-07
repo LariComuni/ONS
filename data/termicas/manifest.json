@@ -792,22 +792,45 @@
     },
     "2026-11": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_11.parquet",
-      "last_modified": "Mon, 30 Nov 2026 22:05:01 GMT",
+      "last_modified": "Mon, 07 Dec 2026 22:05:27 GMT",
       "path": "2026-11.parquet",
-      "rows": 101928,
-      "bytes": 174570,
-      "sha256": "d2347262aa461fba2312bb225a165a59d3f79a524a9a2f35d83be7b178388b08",
-      "source_sha256": "c377601a84fbff1496164e9c8d634879c9454cbc32c439318c24aea77455e58e",
-      "source_bytes": 982088,
+      "rows": 105456,
+      "bytes": 179165,
+      "sha256": "8a658048e73b2b0d1bc91662e94eb02d1f9e789b5fa9e3dd1d35d8e8a21c5e9e",
+      "source_sha256": "9a3d473f8447a4a6c9ffc83aa0ff42aef7278e293d8dad8ab79a6a6bc2f8719c",
+      "source_bytes": 1006105,
       "treatment_sha256": "6e4907023e915587306bfd1261adf256494fc8228488b8a480687ae0d52dae93",
       "month_in_progress": false,
       "min_timestamp": "2026-11-01T00:00:00",
-      "max_timestamp": "2026-11-29T23:00:00",
+      "max_timestamp": "2026-11-30T23:00:00",
       "hours_by_subsystem": {
-        "N": 696,
-        "NE": 696,
-        "S": 696,
-        "SE": 696
+        "N": 720,
+        "NE": 720,
+        "S": 720,
+        "SE": 720
+      },
+      "has_out_of_merit_dispatch": true,
+      "null_verified_generation": 0,
+      "null_out_of_merit_dispatch": 0
+    },
+    "2026-12": {
+      "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_12.parquet",
+      "last_modified": "Mon, 07 Dec 2026 22:04:37 GMT",
+      "path": "2026-12.parquet",
+      "rows": 21168,
+      "bytes": 40754,
+      "sha256": "107c6551282569d0b55513e11ea54c435374c00498cf2eeb569fc4122f70a155",
+      "source_sha256": "638d2b56060a63a43c28faab6be5bea45e9899ed2072b2be7ba2d6f2cabde621",
+      "source_bytes": 228147,
+      "treatment_sha256": "6e4907023e915587306bfd1261adf256494fc8228488b8a480687ae0d52dae93",
+      "month_in_progress": true,
+      "min_timestamp": "2026-12-01T00:00:00",
+      "max_timestamp": "2026-12-06T23:00:00",
+      "hours_by_subsystem": {
+        "N": 144,
+        "NE": 144,
+        "S": 144,
+        "SE": 144
       },
       "has_out_of_merit_dispatch": true,
       "null_verified_generation": 0,
@@ -815,5 +838,5 @@
     }
   },
   "unavailable_current_month": [],
-  "updated_at": "2026-12-01T14:38:04.558291+00:00"
+  "updated_at": "2026-12-07T23:46:02.827827+00:00"
 }
