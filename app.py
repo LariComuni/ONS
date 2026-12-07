@@ -6881,6 +6881,7 @@ def renderizar_pagina_ativos_elera(
                 if base_composicao_grafico.empty:
                     st.info("Não há valores de curtailment no período selecionado.")
                 else:
+                    altura_composicao_ativo = 209
                     tipos = base_composicao_grafico["tipo_curtailment"]
                     participacoes = base_composicao_grafico["composicao_pct"]
                     fig_composicao_ativo = px.pie(
@@ -6920,7 +6921,7 @@ def renderizar_pagina_ativos_elera(
                         base_composicao_grafico["curtailment_gwh"].sum()
                     )
                     fig_composicao_ativo.update_layout(
-                        height=365,
+                        height=altura_composicao_ativo,
                         margin={"l": 40, "r": 12, "t": 15, "b": 15},
                         uniformtext={"minsize": 9, "mode": "show"},
                         paper_bgcolor="rgba(0,0,0,0)",
@@ -6955,7 +6956,7 @@ def renderizar_pagina_ativos_elera(
                     st.plotly_chart(
                         fig_composicao_ativo,
                         width="stretch",
-                        height=325,
+                        height=altura_composicao_ativo,
                         config={"displayModeBar": False, "responsive": True},
                         key=f"grafico_composicao_ativo_elera_{ativo_selecionado_elera}",
                     )
