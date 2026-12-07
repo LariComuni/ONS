@@ -6855,155 +6855,110 @@ def renderizar_pagina_ativos_elera(
                 )
     
                 st.html(html_resumo_ativo)
-                base_composicao_grafico = (analise_ativo_elera["composicao_cortes"][["tipo_curtailment","tipo_rotulo","curtailment_gwh","composicao_pct"]].copy())
                 st.html(
-                    """
-                    <div class="titulo-composicao-circular">
-                        Composição dos cortes no período
-                    </div>
-                    """
+                    '<div class="titulo-card-grafico">'
+                    'Composição dos cortes no período'
+                    '</div>'
                 )
-                ordem_tipos_composicao = ["ENE","REL","CNF"]
-                cores_composicao_cortes = {"ENE": "#3275C9","REL": "#2EAAA5","CNF": "#FF646B"}
-                
-                base_composicao_grafico["tipo_curtailment"] = pd.Categorical(
-                    base_composicao_grafico["tipo_curtailment"],
-                    categories=ordem_tipos_composicao,
-                    ordered=True,
-                )
-                
+                ordem_tipos_composicao = ["ENE", "REL", "CNF"]
+                cores_composicao_cortes = {
+                    "ENE": "#3275C9",
+                    "REL": "#2EAAA5",
+                    "CNF": "#FF646B",
+                }
+                base_composicao_grafico = analise_ativo_elera["composicao_cortes"]
                 base_composicao_grafico = (
-                    base_composicao_grafico
-                    .sort_values("tipo_curtailment")
-                    .reset_index(drop=True)
+                    base_composicao_grafico.loc[
+                        base_composicao_grafico["curtailment_gwh"] > 0,
+                        ["tipo_curtailment", "tipo_rotulo", "curtailment_gwh", "composicao_pct"],
+                    ]
+                    .set_index("tipo_curtailment")
+                    .reindex(ordem_tipos_composicao)
+                    .dropna(subset=["curtailment_gwh"])
+                    .reset_index()
                 )
 
-                total_curtailment_composicao = (
-                    base_composicao_grafico[
-                        "curtailment_gwh"
-                    ]
-                    .sum()
-                )
-                
-                total_curtailment_central = (
-                    formatar_numero_brasileiro(
-                        total_curtailment_composicao,
-                        casas_decimais=2,
+                if base_composicao_grafico.empty:
+                    st.info("Não há valores de curtailment no período selecionado.")
+                else:
+                    tipos = base_composicao_grafico["tipo_curtailment"]
+                    participacoes = base_composicao_grafico["composicao_pct"]
+                    fig_composicao_ativo = px.pie(
+                        base_composicao_grafico,
+                        names="tipo_curtailment",
+                        values="curtailment_gwh",
+                        hole=0.62,
+                        color="tipo_curtailment",
+                        color_discrete_map=cores_composicao_cortes,
+                        category_orders={"tipo_curtailment": ordem_tipos_composicao},
+                        custom_data=["tipo_rotulo"],
                     )
-                )
-                
-                fig_composicao_ativo = px.pie(
-                    base_composicao_grafico,
-                    names="tipo_curtailment",
-                    values="curtailment_gwh",
-                    hole=0.64,
-                    category_orders={"tipo_curtailment": (ordem_tipos_composicao),
-                    },
-                    color="tipo_curtailment",
-                    color_discrete_map=(cores_composicao_cortes),
-                    custom_data=["tipo_rotulo","composicao_pct","curtailment_gwh"]
-                )
-                fig_composicao_ativo.update_traces(
-                    texttemplate="%{percent:.1%}",
-                    textposition="inside",
-                    textfont={
-                        "color": "#FFFFFF",
-                        "size": 11,
-                        "family": (
-                            "Segoe UI, Arial, sans-serif"
+                    fig_composicao_ativo.update_traces(
+                        sort=False,
+                        direction="clockwise",
+                        rotation=0,
+                        domain={"x": [0.05, 0.95], "y": [0.0, 0.78]},
+                        marker={"line": {"color": "#FFFFFF", "width": 0.5}},
+                        text=[
+                            f"{pct:.1f}%" if pct >= 5 else f"{tipo}<br>{pct:.1f}%"
+                            for tipo, pct in zip(tipos, participacoes)
+                        ],
+                        textinfo="text",
+                        textposition=["inside" if pct >= 5 else "outside" for pct in participacoes],
+                        insidetextorientation="horizontal",
+                        insidetextfont={"size": 12, "color": "#FFFFFF"},
+                        outsidetextfont={"size": 11, "color": "#334155"},
+                        hovertemplate=(
+                            "<b>%{label} | %{customdata[0]}</b>"
+                            "<br>Curtailment: %{value:,.2f} GWh"
+                            "<br>Participação: %{percent:.1%}"
+                            "<extra></extra>"
                         ),
-                    },
-                    marker={
-                        "line": {
-                            "color": "#FFFFFF",
-                            "width": 2,
+                        automargin=True,
+                    )
+                    total_formatado = formatar_numero_brasileiro(
+                        base_composicao_grafico["curtailment_gwh"].sum()
+                    )
+                    fig_composicao_ativo.update_layout(
+                        height=365,
+                        margin={"l": 55, "r": 55, "t": 65, "b": 10},
+                        uniformtext={"minsize": 9, "mode": "show"},
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        font={"family": "Segoe UI, Arial, sans-serif", "color": "#334155", "size": 12},
+                        legend={
+                            "title": {"text": ""},
+                            "orientation": "h",
+                            "yanchor": "bottom",
+                            "y": 1.05,
+                            "xanchor": "center",
+                            "x": 0.5,
+                            "font": {"size": 13, "color": "#334155"},
+                            "itemsizing": "constant",
+                            "traceorder": "normal",
                         },
-                    },
-                    sort=False,
-                    direction="clockwise",
-                    domain={
-                        "x": [
-                            0.0,
-                            0.72,
-                        ],
-                        "y": [
-                            0.0,
-                            1.0,
-                        ],
-                    },
-                    hovertemplate=(
-                        "<b>%{label} | %{customdata[0]}</b>"
-                        "<br>Participação: %{customdata[1]:.2f}%"
-                        "<br>Curtailment: %{customdata[2]:,.2f} GWh"
-                        "<extra></extra>"
-                    ),
-                )
-                fig_composicao_ativo.update_layout(
-                    height=180,
-                    margin={
-                        "l": 0,
-                        "r": 0,
-                        "t": 5,
-                        "b": 5,
-                    },
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    font={
-                        "family": ("Segoe UI, Arial, sans-serif"),
-                        "color": "#334155",
-                        "size": 11,
-                    },
-                    legend={
-                        "title": {
-                            "text": "",
+                        hoverlabel={
+                            "bgcolor": "#FFFFFF",
+                            "bordercolor": "#D9E2EC",
+                            "font": {"color": "#102D57", "size": 12},
                         },
-                        "orientation": "v",
-                        "yanchor": "middle",
-                        "y": 0.5,
-                        "xanchor": "left",
-                        "x": 0.82,
-                        "font": {
-                            "size": 11,
-                            "color": "#334155",
-                        },
-                    },
-                    annotations=[
-                        {
-                            "text": (
-                                f"<b>{total_curtailment_central}</b>"
-                                "<br><span style='font-size:10px'>"
-                                "GWh"
-                                "</span>"
-                            ),
-                            "x": 0.36,
-                            "y": 0.5,
+                        annotations=[{
+                            "text": f"<b>{total_formatado}</b><br>"
+                                    "<span style='font-size:11px'>GWh no período</span>",
+                            "x": 0.5,
+                            "y": 0.39,
                             "showarrow": False,
                             "align": "center",
-                            "font": {
-                                "size": 13,
-                                "color": "#102D57",
-                            },
-                        }
-                    ],
-                    hoverlabel={
-                        "bgcolor": "#FFFFFF",
-                        "bordercolor": "#D9E2EC",
-                        "font": {
-                            "color": "#102D57",
-                            "size": 12,
-                        },
-                    },
-                )
-                st.plotly_chart(
-                    fig_composicao_ativo,
-                    width="stretch",
-                    height=180,
-                    config={
-                        "displayModeBar": False,
-                        "responsive": True,
-                    },
-                    key=(f"grafico_composicao_ativo_elera_{ativo_selecionado_elera}"),
-                )
+                            "font": {"size": 16, "color": "#102D57"},
+                        }],
+                    )
+                    st.plotly_chart(
+                        fig_composicao_ativo,
+                        width="stretch",
+                        height=325,
+                        config={"displayModeBar": False, "responsive": True},
+                        key=f"grafico_composicao_ativo_elera_{ativo_selecionado_elera}",
+                    )
     # ============================================================
     # EXPORTAÇÃO DETALHADA DOS ATIVOS ELERA
     # ============================================================
