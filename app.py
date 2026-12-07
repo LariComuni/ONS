@@ -6862,9 +6862,9 @@ def renderizar_pagina_ativos_elera(
                 )
                 ordem_tipos_composicao = ["ENE", "REL", "CNF"]
                 cores_composicao_cortes = {
-                    "ENE": "#3275C9",
-                    "REL": "#2EAAA5",
-                    "CNF": "#FF646B",
+                    codigo: cores_tipos_elera[rotulo]
+                    for rotulo, codigo in TIPOS_CURTAILMENT.items()
+                    if codigo in ordem_tipos_composicao
                 }
                 base_composicao_grafico = analise_ativo_elera["composicao_cortes"]
                 base_composicao_grafico = (
@@ -6897,7 +6897,7 @@ def renderizar_pagina_ativos_elera(
                         sort=False,
                         direction="clockwise",
                         rotation=0,
-                        domain={"x": [0.05, 0.95], "y": [0.0, 0.78]},
+                        domain={"x": [0.05, 0.95], "y": [0.08, 0.92]},
                         marker={"line": {"color": "#FFFFFF", "width": 0.5}},
                         text=[
                             f"{pct:.1f}%" if pct >= 5 else f"{tipo}<br>{pct:.1f}%"
@@ -6921,18 +6921,18 @@ def renderizar_pagina_ativos_elera(
                     )
                     fig_composicao_ativo.update_layout(
                         height=365,
-                        margin={"l": 55, "r": 55, "t": 65, "b": 10},
+                        margin={"l": 40, "r": 12, "t": 15, "b": 15},
                         uniformtext={"minsize": 9, "mode": "show"},
                         paper_bgcolor="rgba(0,0,0,0)",
                         plot_bgcolor="rgba(0,0,0,0)",
                         font={"family": "Segoe UI, Arial, sans-serif", "color": "#334155", "size": 12},
                         legend={
                             "title": {"text": ""},
-                            "orientation": "h",
-                            "yanchor": "bottom",
-                            "y": 1.05,
-                            "xanchor": "center",
-                            "x": 0.5,
+                            "orientation": "v",
+                            "yanchor": "middle",
+                            "y": 0.5,
+                            "xanchor": "left",
+                            "x": 1.02,
                             "font": {"size": 13, "color": "#334155"},
                             "itemsizing": "constant",
                             "traceorder": "normal",
@@ -6946,7 +6946,7 @@ def renderizar_pagina_ativos_elera(
                             "text": f"<b>{total_formatado}</b><br>"
                                     "<span style='font-size:11px'>GWh no período</span>",
                             "x": 0.5,
-                            "y": 0.39,
+                            "y": 0.5,
                             "showarrow": False,
                             "align": "center",
                             "font": {"size": 16, "color": "#102D57"},
