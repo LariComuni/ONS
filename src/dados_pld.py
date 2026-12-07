@@ -7,6 +7,7 @@ utilizadas na análise da CP45.
 # IMPORTAÇÕES
 # ============================================================
 
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,23 @@ MAPA_COLUNAS_SUBMERCADO = {
 # LEITURA DE UM CSV
 # ============================================================
 
+def _identificar_separador_pld(arquivo, nome):
+    """Reconhece o separador pelo cabeçalho, sem tocar nos valores."""
+    cabecalho = next((linha for linha in arquivo if linha.strip()), None)
+    if cabecalho is None:
+        raise ValueError(f"O arquivo de PLD está vazio: {nome}.")
+
+    for separador in (";", ","):
+        campos = next(csv.reader([cabecalho], delimiter=separador))
+        if COLUNAS_ESPERADAS_PLD.issubset(campo.strip().upper() for campo in campos):
+            return separador
+
+    raise ValueError(
+        f"{nome}: cabeçalho de PLD inválido. Use vírgula ou ponto e vírgula "
+        "como separador e inclua todas as colunas obrigatórias."
+    )
+
+
 def ler_csv_pld(
     caminho,
 ):
@@ -105,13 +123,15 @@ def ler_csv_pld(
         )
 
     try:
-        df = pd.read_csv(
-            caminho,
-            sep=";",
-            encoding="utf-8-sig",
-            decimal=".",
-            low_memory=False,
-        )
+        with caminho.open(encoding="utf-8-sig", newline="") as arquivo:
+            separador = _identificar_separador_pld(arquivo, caminho.name)
+            arquivo.seek(0)
+            df = pd.read_csv(
+                arquivo,
+                sep=separador,
+                decimal=".",
+                low_memory=False,
+            )
 
     except UnicodeDecodeError as erro:
         raise ValueError(
