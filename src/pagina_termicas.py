@@ -491,31 +491,6 @@ def exibir_coincidencia_subsistemas(completos):
                "causou o corte nem que poderia ter sido substituída.")
 
 
-def exibir_perfil_horario_ene(completas):
-    completas = {s: base for s, base in completas.items() if merito_valido(base).all()}
-    if not completas:
-        return
-    with st.container(border=True, key="card_perfil_ene_termicas"):
-        titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
-        titulo.html('<div class="titulo-card-grafico">Perfil horário</div>')
-        opcoes = list(completas)
-        # O seletor precisa ser recriado quando mudam as opções disponíveis.
-        chave = "term_compara_sistema_" + "_".join(opcoes)
-        anterior = st.session_state.get("term_compara_preferencia")
-        if anterior not in completas:
-            anterior = "NE" if "NE" in completas else opcoes[0]
-        selecionar = filtro.selectbox(
-            "Subsistema", opcoes, index=opcoes.index(anterior), key=chave,
-            format_func=REGIAO.get, label_visibility="collapsed",
-        )
-        st.session_state["term_compara_preferencia"] = selecionar
-        base = completas[selecionar]
-        colunas = [MERITO, CORTE]
-        perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
-                  .reindex(range(24)).rename_axis("Hora").reset_index())
-        exibir_grafico(perfil, "Hora", colunas, "MW médios", "Hora do dia")
-
-
 def exibir_premissas_termicas():
     with st.container(key="premissas_termicas"), st.expander("Premissas e variáveis da análise"):
         st.html("""
@@ -535,10 +510,9 @@ def exibir_premissas_termicas():
 **Curtailment x Térmicas**
 
 - **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
-- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação. No perfil, o corte dos primeiros 30 minutos é expresso como potência média equivalente na hora.
+- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação.
 - **Coincidência:** há corte ENE positivo no registro das `:00` e geração térmica média positiva por mérito acima da inflexibilidade na hora correspondente. Um corte apenas às 9h30 não conta; um corte às 9h conta se o mérito térmico médio das 9h às 10h for positivo. Isso não identifica em qual meia-hora a térmica gerou. O percentual divide as horas coincidentes pelas horas válidas com corte ENE no registro das `:00`. Os volumes dos KPIs somam apenas as horas coincidentes.
 - **KPIs:** o subsistema precisa ter registros para todo o período nas duas bases. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
-- **Perfil horário:** compara as médias por hora do dia, incluindo horas válidas sem corte. O seletor mantém apenas subsistemas com valores válidos nas duas séries em todas as horas do período.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
 
 **Variáveis utilizadas**
@@ -661,8 +635,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
     with st.container(key="pagina_termicas"):
         if resultado is not None:
-            panorama(horario, usinas, inicio, fim)
             st.subheader("Curtailment x Térmicas")
             exibir_coincidencia_subsistemas(completos)
-            exibir_perfil_horario_ene(completos)
+            panorama(horario, usinas, inicio, fim)
         exibir_premissas_termicas()
