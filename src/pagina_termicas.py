@@ -463,6 +463,39 @@ def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
         exibir_grafico(perfil, "Hora", colunas, "MW médios", "Hora do dia")
 
 
+def exibir_premissas_termicas():
+    with st.expander("Premissas e variáveis da análise"):
+        st.markdown(
+            """
+**Panorama térmico**
+
+- A base do ONS *Geração Térmica por Motivo de Despacho* traz registros horários por usina. A evolução mensal e o mapa somam a geração verificada em GWh; o heatmap mostra a média em MW para cada hora do dia. O ranking das 10 usinas usa os registros válidos disponíveis por usina.
+- O filtro Eólica ou Solar fotovoltaica vale apenas para **Curtailment x Térmicas**. A cobertura solar do ONS começa em abril/2024.
+
+**Curtailment x Térmicas**
+
+- O cruzamento usa a mesma hora (horário de Brasília) e o mesmo subsistema (N, NE, SE/CO ou S). Para cada ativo renovável, são exigidos dois registros válidos de 30 minutos na hora. Só cortes com motivo `ENE` entram na soma: multiplica-se cada corte em MW por 0,5 hora e somam-se os MWh dos ativos. No perfil, a energia de uma hora é expressa como potência média equivalente em MW.
+- Há coincidência quando **o corte ENE e a geração térmica por mérito acima da inflexibilidade são ambos maiores que zero**. O percentual divide as horas coincidentes pelo total de horas com corte ENE. Os volumes dos KPIs somam apenas as horas coincidentes.
+- O perfil compara as médias por hora do dia, incluindo as horas válidas sem corte. KPIs e perfil exigem cobertura de todo o período no subsistema: uma hora ausente ou um valor de mérito nulo ou negativo não vira zero. Se não houver nenhuma hora com ENE e a cobertura for completa, o KPI mostra 0 h e o percentual não se aplica.
+- Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
+
+**Variáveis utilizadas**
+
+| Campo | Uso |
+| --- | --- |
+| `val_verifgeracao` | Geração térmica verificada (MWmed), usada no panorama. |
+| `val_verifordemdemeritoacimadainflex` | Geração térmica verificada classificada por ordem de mérito, sem a parcela inflexível (MWmed), usada na comparação com ENE. |
+| `val_curtailment` | Corte de geração renovável calculado pelo SINmulator a partir dos dados do ONS (MWmed por intervalo de 30 minutos). |
+| `cod_razaorestricao` | Motivo da restrição. Apenas `ENE` (energética) entra na comparação. |
+| `din_instante` e `id_subsistema` | Data/hora e subsistema usados para alinhar as duas bases. |
+| `id_ons` | Identificador do ativo renovável, usado para conferir os dois registros por hora. |
+| `cod_usinaplanejamento`, `ceg` e `nom_usina` | Identificação da usina térmica no ranking; usa-se o código de planejamento, com CEG ou nome como alternativa. |
+
+A variável `val_despfom` (despacho fora da ordem de mérito) não entra na comparação com ENE.
+"""
+        )
+
+
 def renderizar_pagina_termicas(competencias, snapshot):
     try:
         manifesto, snapshot_termico = abrir_manifesto()
@@ -549,3 +582,4 @@ def renderizar_pagina_termicas(competencias, snapshot):
         esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
         exibir_coincidencia_subsistemas(cruzado, esperado, faltantes)
         exibir_perfil_horario_ene(cruzado, esperado, faltantes)
+        exibir_premissas_termicas()
