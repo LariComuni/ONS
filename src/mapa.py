@@ -410,7 +410,7 @@ def adicionar_camadas_usinas(
 
     grupo_usinas = folium.FeatureGroup(
         name="Usinas",
-        show=True,
+        show=False,
     )
 
     grupo_usinas.add_to(
@@ -666,7 +666,7 @@ def adicionar_camada_linhas(
             labels=True,
             sticky=False,
         ),
-        show=True,
+        show=False,
     )
 
     camada_linhas.add_to(
@@ -859,8 +859,8 @@ def criar_mapa_basico(
     adiciona as UFs, usinas, pontos de conexão, linhas de
     transmissão, índice de busca e controle de camadas.
 
-    As UFs, usinas e linhas começam visíveis. Os pontos de
-    conexão e o índice de busca começam desativados.
+    Apenas os limites das UFs começam visíveis sobre o mapa-base.
+    O usuário pode ativar as demais camadas no controle.
 
     Parâmetros
     ----------
