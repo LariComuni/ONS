@@ -512,7 +512,14 @@ def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
 
 
 def exibir_premissas_termicas():
-    with st.expander("Premissas e variáveis da análise"):
+    with st.container(key="premissas_termicas"), st.expander("Premissas e variáveis da análise"):
+        st.html("""
+            <style>
+            .st-key-premissas_termicas [data-testid="stMarkdownContainer"] :is(p, li, th, td) {
+                font-size: 0.875rem;
+            }
+            </style>
+        """)
         st.markdown(
             """
 **Panorama térmico**
@@ -522,8 +529,9 @@ def exibir_premissas_termicas():
 
 **Curtailment x Térmicas**
 
-- O cruzamento usa a mesma hora (horário de Brasília) e o mesmo subsistema (N, NE, SE/CO ou S). Para cada ativo renovável, são exigidos dois registros válidos de 30 minutos na hora. Só cortes com motivo `ENE` entram na soma: multiplica-se cada corte em MW por 0,5 hora e somam-se os MWh dos ativos. No perfil, a energia de uma hora é expressa como potência média equivalente em MW.
-- Há coincidência quando **o corte ENE e a geração térmica por mérito acima da inflexibilidade são ambos maiores que zero**. O percentual divide as horas coincidentes pelo total de horas com corte ENE. Os volumes dos KPIs somam apenas as horas coincidentes.
+- **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
+- **Corte renovável na hora:** para cada ativo observado, são exigidos dois registros válidos de 30 minutos (`:00` e `:30`). Ambos pertencem à mesma janela do dado térmico. Cada corte classificado como `ENE` é multiplicado por 0,5 hora, e os MWh são somados por hora e subsistema. No perfil, o total dessa hora é expresso como potência média equivalente em MW.
+- **Coincidência na mesma hora:** o corte ENE acumulado e a geração térmica média por mérito acima da inflexibilidade são ambos maiores que zero. Por exemplo, um corte entre 9h30 e 10h coincide com uma média térmica positiva entre 9h e 10h, mas isso não comprova que a térmica gerou na mesma meia-hora ou no mesmo minuto. O percentual divide as horas coincidentes pelo total de horas com corte ENE positivo. Os volumes dos KPIs somam apenas as horas coincidentes.
 - O perfil compara as médias por hora do dia, incluindo as horas válidas sem corte. KPIs e perfil exigem cobertura de todo o período no subsistema: uma hora ausente ou um valor de mérito nulo ou negativo não vira zero. Se não houver nenhuma hora com ENE e a cobertura for completa, o KPI mostra 0 h e o percentual não se aplica.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
 
