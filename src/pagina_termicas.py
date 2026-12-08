@@ -381,7 +381,7 @@ def panorama(horario, usinas, inicio, fim):
                    .agg(Usina=("nom_usina", "last"), energia=(GERACAO, "sum"))
                    .nlargest(10, "energia").reset_index())
         ranking["Geração (GWh)"] = ranking.pop("energia") / 1000
-        with st.container(border=True):
+        with st.container(border=True, key="card_ranking_termicas"):
             st.subheader("10 usinas com maior geração registrada")
             st.caption("Ranking usa os registros verificados disponíveis por usina.")
             st.dataframe(ranking[["Usina", SUBSISTEMA, "Geração (GWh)"]]
@@ -704,6 +704,23 @@ def renderizar_pagina_termicas(competencias, snapshot):
 
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
     with st.container(key="pagina_termicas"):
+        st.html("""
+            <style>
+            /* Mesmo contorno dos cards de gráfico e tabela da aba Subsistemas. */
+            .st-key-pagina_termicas :is(.st-key-card_mensal_termicas, .st-key-card_mapa_termicas,
+                                      .st-key-card_perfil_termicas, .st-key-card_ranking_termicas) {
+                border: 1px solid #e2e8f0;
+                border-radius: 13px;
+                box-shadow: 0 6px 18px rgba(15, 42, 70, 0.08);
+            }
+            .st-key-pagina_termicas :is(.st-key-card_mensal_termicas, .st-key-card_mapa_termicas,
+                                      .st-key-card_perfil_termicas, .st-key-card_ranking_termicas)
+            div[data-testid="stVerticalBlockBorderWrapper"] {
+                border: 0;
+                box-shadow: none;
+            }
+            </style>
+        """)
         if resultado is not None:
             st.subheader("Curtailment x Térmicas")
             if completos:
