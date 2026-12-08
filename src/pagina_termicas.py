@@ -535,12 +535,13 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
                     arquivo = (chave, gerar_excel_despacho(dados))
                     st.session_state["term_arquivo_horario"] = arquivo
             if arquivo is not None:
-                st.download_button(
-                    "Baixar Excel", data=arquivo[1],
-                    file_name=f"SINmulator_termicas_horario_{fontes[0]}_{inicio}_{fim}_{'-'.join(sistemas)}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    on_click="ignore", key="term_baixar_detalhado",
-                )
+                with st.container(key="download_detalhado", width="content"):
+                    st.download_button(
+                        "Baixar Excel", data=arquivo[1],
+                        file_name=f"SINmulator_termicas_horario_{fontes[0]}_{inicio}_{fim}_{'-'.join(sistemas)}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        help="Baixar a base horária em Excel", on_click="ignore", key="term_baixar_detalhado",
+                    )
 
 
 def exibir_premissas_termicas():
