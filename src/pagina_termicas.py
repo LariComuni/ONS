@@ -516,7 +516,7 @@ def exibir_premissas_termicas():
         st.html("""
             <style>
             .st-key-premissas_termicas [data-testid="stMarkdownContainer"] :is(p, li, th, td) {
-                font-size: 0.875rem;
+                font-size: 0.8125rem;
             }
             </style>
         """)
