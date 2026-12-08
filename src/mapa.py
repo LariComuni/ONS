@@ -3065,14 +3065,8 @@ def adicionar_graficos_series_painel(
                 const valor = Number.isFinite(capacidade)
                     ? formatarNumero(capacidade, 3) + " MW"
                     : "Não disponível";
-                const competencia = Number.isFinite(capacidade) && item.competencia_capacidade
-                    ? " · " + escaparHtml(item.competencia_capacidade)
-                    : "";
                 identificacaoCapacidade = `
-                    <p>
-                        <strong>Capacidade instalada:</strong> ${valor}<br>
-                        <small>Fonte: ONS · Fator de Capacidade${competencia}</small>
-                    </p>
+                    <p><strong>Capacidade instalada:</strong> ${valor}</p>
                 `;
             }
 
@@ -3113,8 +3107,8 @@ def adicionar_graficos_series_painel(
                         ${escaparHtml(nome)}
                     </h3>
 
-                    ${identificacaoPonto}
                     ${identificacaoCapacidade}
+                    ${identificacaoPonto}
                 </div>
 
                 <div class="painel-kpis">
