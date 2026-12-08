@@ -430,15 +430,16 @@ def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
             return
 
         opcoes = list(completas)
-        chave = "term_compara_sistema"
-        anterior = st.session_state.get(chave)
+        # O seletor precisa ser recriado quando mudam as opções disponíveis.
+        chave = "term_compara_sistema_" + "_".join(opcoes)
+        anterior = st.session_state.get("term_compara_preferencia")
         if anterior not in completas:
-            st.session_state.pop(chave, None)
             anterior = "NE" if "NE" in completas else opcoes[0]
         selecionar = filtro.selectbox(
             "Subsistema", opcoes, index=opcoes.index(anterior), key=chave,
             format_func=REGIAO.get, label_visibility="collapsed",
         )
+        st.session_state["term_compara_preferencia"] = selecionar
         base = completas[selecionar]
         colunas = [MERITO, CORTE]
         perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
