@@ -487,8 +487,6 @@ def exibir_coincidencia_subsistemas(completos):
         </style>
         """ + '<div class="kpis-subsistemas kpis-termicas">' + "".join(cards) + "</div>"
     )
-    st.caption("Os volumes são das horas de coincidência. Isso não indica que a geração térmica "
-               "causou o corte nem que poderia ter sido substituída.")
 
 
 def exibir_premissas_termicas():
@@ -637,5 +635,6 @@ def renderizar_pagina_termicas(competencias, snapshot):
         if resultado is not None:
             st.subheader("Curtailment x Térmicas")
             exibir_coincidencia_subsistemas(completos)
+            st.subheader("Panorama do despacho térmico")
             panorama(horario, usinas, inicio, fim)
         exibir_premissas_termicas()
