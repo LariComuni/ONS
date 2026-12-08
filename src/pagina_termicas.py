@@ -431,13 +431,18 @@ def card_coincidencia(sistema, valor, detalhe, volumes=""):
     )
 
 
+def merito_valido(base):
+    return np.isfinite(base[MERITO]) & base[MERITO].ge(0)
+
+
 def subsistemas_completos(cruzado, esperado):
+    """Exige a grade comum completa; o KPI pode descartar horas de mérito inválido."""
     completos = {}
     for sistema in ORDEM_MAPA:
         base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
         horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
         if (len(esperado) and horas.equals(esperado)
-                and np.isfinite(base[[MERITO, CORTE]].to_numpy(dtype=float)).all()):
+                and np.isfinite(base[CORTE]).all() and merito_valido(base).any()):
             completos[sistema] = base
     return completos
 
@@ -447,15 +452,21 @@ def exibir_coincidencia_subsistemas(completos):
                "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
     cards = []
     for sistema, base in completos.items():
+        valido = merito_valido(base)
+        excluidas = int((~valido).sum())
+        base = base.loc[valido]
+        nota = (f"<br>Horas excluídas por mérito inválido: {numero(excluidas, 0)}."
+                if excluidas else "")
         com_corte = base[CORTE].gt(0)
         total = int(com_corte.sum())
         if not total:
             cards.append(card_coincidencia(
-                sistema, "0 h", "Sem horas com corte ENE; percentual não se aplica."))
+                sistema, "0 h", "Sem horas válidas com corte ENE; percentual não se aplica." + nota))
             continue
         concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
         n = len(concomitantes)
-        detalhe = f"{numero(100 * n / total)}% de {numero(total, 0)} horas com corte ENE"
+        horas_corte = "horas válidas com corte ENE" if excluidas else "horas com corte ENE"
+        detalhe = f"{numero(100 * n / total)}% de {numero(total, 0)} {horas_corte}{nota}"
         volumes = (
             '<div class="kpi-subsistema-detalhe kpi-termicas-volumes">'
             f'Corte ENE: {numero(concomitantes[CORTE].sum())} MWh<br>'
@@ -480,6 +491,9 @@ def exibir_coincidencia_subsistemas(completos):
 
 
 def exibir_perfil_horario_ene(completas):
+    completas = {s: base for s, base in completas.items() if merito_valido(base).all()}
+    if not completas:
+        return
     with st.container(border=True, key="card_perfil_ene_termicas"):
         titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
         titulo.html('<div class="titulo-card-grafico">Perfil horário</div>')
@@ -521,8 +535,9 @@ def exibir_premissas_termicas():
 
 - **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
 - **Corte renovável na hora:** para cada ativo observado, são exigidos dois registros válidos de 30 minutos (`:00` e `:30`). Ambos pertencem à mesma janela do dado térmico. Cada corte classificado como `ENE` é multiplicado por 0,5 hora, e os MWh são somados por hora e subsistema. No perfil, o total dessa hora é expresso como potência média equivalente em MW.
-- **Coincidência na mesma hora:** o corte ENE acumulado e a geração térmica média por mérito acima da inflexibilidade são ambos maiores que zero. Por exemplo, um corte entre 9h30 e 10h coincide com uma média térmica positiva entre 9h e 10h, mas isso não comprova que a térmica gerou na mesma meia-hora ou no mesmo minuto. O percentual divide as horas coincidentes pelo total de horas com corte ENE positivo. Os volumes dos KPIs somam apenas as horas coincidentes.
-- O perfil compara as médias por hora do dia, incluindo as horas válidas sem corte. Só aparecem nos KPIs e no seletor do perfil os subsistemas com cobertura de todo o período nas duas bases: uma hora ausente ou um valor de mérito nulo ou negativo não vira zero. Se não houver nenhuma hora com ENE e a cobertura for completa, o KPI mostra 0 h e o percentual não se aplica.
+- **Coincidência na mesma hora:** o corte ENE acumulado e a geração térmica média por mérito acima da inflexibilidade são ambos maiores que zero. Por exemplo, um corte entre 9h30 e 10h coincide com uma média térmica positiva entre 9h e 10h, mas isso não comprova que a térmica gerou na mesma meia-hora ou no mesmo minuto. O percentual divide as horas coincidentes pelo total de horas válidas com corte ENE positivo. Os volumes dos KPIs somam apenas as horas coincidentes.
+- **KPIs:** o subsistema precisa ter registros para todo o período nas duas bases. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
+- **Perfil horário:** compara as médias por hora do dia, incluindo horas válidas sem corte. O seletor mantém apenas subsistemas com valores válidos nas duas séries em todas as horas do período.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
 
 **Variáveis utilizadas**
