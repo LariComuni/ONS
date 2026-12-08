@@ -449,7 +449,7 @@ def subsistemas_completos(cruzado, esperado):
 
 
 def exibir_coincidencia_subsistemas(completos):
-    st.caption("Horas em que houve corte ENE no registro das :00 e geração térmica verificada por ordem de mérito "
+    st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
                "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
     cards = []
     for sistema, base in completos.items():
