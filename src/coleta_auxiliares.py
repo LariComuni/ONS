@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 
 from .fator_capacidade_mapa import ler_fator_capacidade_mapa
+from .subestacoes_snapshot import ARQUIVO_SUBESTACOES, URL_SUBESTACAO, validar_cadastro
 
 # URLS DAS BASES AUXILIARES DO ONS
 
@@ -14,11 +15,6 @@ URL_FATOR_CAPACIDADE = (
     "https://ons-aws-prod-opendata.s3.amazonaws.com/"
     "dataset/fator_capacidade_2_di/"
     "FATOR_CAPACIDADE-2_{ano}_{mes:02d}.xlsx"
-)
-
-URL_SUBESTACAO = (
-    "https://ons-aws-prod-opendata.s3.amazonaws.com/"
-    "dataset/subestacao/SUBESTACAO.xlsx"
 )
 
 URL_LINHA_TRANSMISSAO = (
@@ -274,16 +270,12 @@ def carregar_ultimo_fator_capacidade_completo(
 def carregar_subestacoes(
     timeout=180,
 ):
-    """
-    Lê o cadastro atual completo de subestações do ONS.
-
-    A função não seleciona, remove ou transforma colunas.
-    """
-
-    print(
-        "Consultando cadastro de subestações..."
-    )
-    print(URL_SUBESTACAO)
+    """Prioriza a cópia semanal; consulta o ONS se ela estiver indisponível."""
+    if ARQUIVO_SUBESTACOES.is_file():
+        try:
+            return validar_cadastro(ARQUIVO_SUBESTACOES.read_bytes())
+        except (OSError, ValueError) as erro:
+            print(f"Cópia local de subestações indisponível: {erro}")
 
     return ler_excel_ons(
         url=URL_SUBESTACAO,
