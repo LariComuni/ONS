@@ -523,16 +523,24 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
             return
         sistemas = tuple(s for s in ORDEM_MAPA if s in selecionados)
 
-        def preparar_arquivo():
-            dados = preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas)
-            return gerar_excel_despacho(dados)
-
-        botao.download_button(
-            "Baixar Excel", data=preparar_arquivo,
-            file_name=f"SINmulator_termicas_horario_{fontes[0]}_{inicio}_{fim}_{'-'.join(sistemas)}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            on_click="ignore", key="term_baixar_detalhado",
-        )
+        chave = (inicio, fim, fontes, sistemas)
+        arquivo = st.session_state.get("term_arquivo_horario")
+        if arquivo is not None and arquivo[0] != chave:
+            st.session_state.pop("term_arquivo_horario", None)
+            arquivo = None
+        with botao:
+            if st.button("Preparar Excel", key="term_preparar_detalhado"):
+                with st.spinner("Preparando a base horária..."):
+                    dados = preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas)
+                    arquivo = (chave, gerar_excel_despacho(dados))
+                    st.session_state["term_arquivo_horario"] = arquivo
+            if arquivo is not None:
+                st.download_button(
+                    "Baixar Excel", data=arquivo[1],
+                    file_name=f"SINmulator_termicas_horario_{fontes[0]}_{inicio}_{fim}_{'-'.join(sistemas)}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    on_click="ignore", key="term_baixar_detalhado",
+                )
 
 
 def exibir_premissas_termicas():
@@ -644,6 +652,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
         resultado = None
 
     if aplicar and meses_comuns:
+        st.session_state.pop("term_arquivo_horario", None)
         st.session_state.pop("term_resultado", None)
         resultado = None
         validar_intervalo(meses_comuns, inicio, fim)
