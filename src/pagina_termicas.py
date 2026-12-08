@@ -523,7 +523,7 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
         texto, filtro, botao = st.columns([4.6, 2.3, 1.2], vertical_alignment="center")
         texto.html(f"""
             <div class="cabecalho-exportacao-subsistemas">
-                <div class="titulo-card-grafico">Download detalhado</div>
+                <div class="titulo-card-grafico">Exportação detalhada</div>
                 <div class="subtitulo-exportacao-subsistemas">
                     {inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}.<br>
                     Uma linha por hora (Brasília) e subsistema. Corte ENE apenas no intervalo das :00.
