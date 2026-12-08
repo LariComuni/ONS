@@ -296,6 +296,10 @@ def gerar_excel_despacho(tabela):
         planilha.auto_filter.ref = planilha.dimensions
         for cabecalho in planilha[1]:
             planilha.column_dimensions[cabecalho.column_letter].width = max(16, len(cabecalho.value) + 3)
+        if tuple(tabela.columns[:2]) == ("Data", "Hora"):
+            for data, hora in planilha.iter_rows(min_row=2, max_col=2):
+                data.number_format = "dd/mm/yyyy"
+                hora.number_format = "hh:mm"
     return buffer.getvalue()
 
 
@@ -502,8 +506,11 @@ def preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, s
     tabela[MERITO] = tabela[MERITO].where(merito_valido(tabela))
     tabela[CORTE] = tabela[CORTE].where(np.isfinite(tabela[CORTE]))
     tabela.insert(2, "Fonte renovável", FONTES_CURTAILMENT_TERMICAS[fontes])
+    instantes = tabela.pop(INSTANTE)
+    tabela.insert(0, "Data", instantes.dt.date)
+    tabela.insert(1, "Hora", instantes.dt.hour / 24)  # Horário nativo do Excel: fração do dia.
     return tabela.rename(columns={
-        INSTANTE: "Data e hora (Brasília)", SUBSISTEMA: "Subsistema",
+        SUBSISTEMA: "Subsistema",
         GERACAO: "val_verifgeracao (MWmed)",
         MERITO: "val_verifordemdemeritoacimadainflex (MWmed)",
         CORTE: "Curtailment ENE (MWh)",
@@ -511,19 +518,26 @@ def preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, s
 
 
 def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
-    with st.container(border=True, key="card_download_horario_termicas"):
-        st.subheader("Download detalhado")
-        st.caption(f"{inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}. "
-                   "Uma linha por hora e subsistema. O corte ENE considera apenas o intervalo das :00. "
-                   "Coincidência em branco indica que não foi possível avaliar a hora.")
-        filtro, botao = st.columns([3, 1], vertical_alignment="bottom")
+    # Compartilha o layout e a folha de estilos da exportação de Subsistemas.
+    with st.container(border=True, key="card_exportacao_subsistemas"):
+        texto, filtro, botao = st.columns([4.6, 2.3, 1.2], vertical_alignment="center")
+        texto.html(f"""
+            <div class="cabecalho-exportacao-subsistemas">
+                <div class="titulo-card-grafico">Download detalhado</div>
+                <div class="subtitulo-exportacao-subsistemas">
+                    {inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}.<br>
+                    Uma linha por hora (Brasília) e subsistema. Corte ENE apenas no intervalo das :00.
+                    Coincidência em branco quando a hora não é avaliável.
+                </div>
+            </div>
+        """)
         selecionados = filtro.multiselect("Subsistemas", ORDEM_MAPA, default=list(ORDEM_MAPA),
                                           key="term_export_subsistemas")
         if not selecionados:
             return
         sistemas = tuple(s for s in ORDEM_MAPA if s in selecionados)
 
-        chave = (inicio, fim, fontes, sistemas)
+        chave = (inicio, fim, fontes, sistemas, "data-hora-v2")
         arquivo = st.session_state.get("term_arquivo_horario")
         if arquivo is not None and arquivo[0] != chave:
             st.session_state.pop("term_arquivo_horario", None)
