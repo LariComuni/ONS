@@ -24,6 +24,7 @@ from src.mapa import (
     criar_mapa_interativo,
 )
 from src.pipeline import preparar_dados_aplicacao
+from src.fator_capacidade_mapa import identidade_fator_capacidade
 from src.analise_subsistemas import (
     calcular_kpis_curtailment,
     preparar_curtailment_mensal_subsistemas,
@@ -2686,7 +2687,6 @@ def validar_periodo_interface(
             "está completamente disponível."
         )
 
-@st.cache_resource(show_spinner=False)
 def executar_pipeline_aplicacao(
     ano_inicial,
     mes_inicial,
@@ -2696,10 +2696,23 @@ def executar_pipeline_aplicacao(
     data_referencia,
     timeout,
 ):
-    """
-    Executa o pipeline e mantém os resultados em cache.
-    """
+    return _executar_pipeline_com_cache(
+        ano_inicial, mes_inicial, ano_final, mes_final, fontes, data_referencia,
+        timeout, identidade_fator_capacidade(),
+    )
 
+
+@st.cache_resource(show_spinner=False)
+def _executar_pipeline_com_cache(
+    ano_inicial,
+    mes_inicial,
+    ano_final,
+    mes_final,
+    fontes,
+    data_referencia,
+    timeout,
+    snapshot_fator_capacidade,
+):
     return preparar_dados_aplicacao(
         ano_inicial=ano_inicial,
         mes_inicial=mes_inicial,
@@ -8768,12 +8781,16 @@ with st.container(
         "Critérios de atualização",
         expanded=False,
     ):
+        if dados_pipeline is not None:
+            base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
+            mes_fcap = base_fcap.get("mes_fator_capacidade")
+            ano_fcap = base_fcap.get("ano_fator_capacidade")
+            if mes_fcap and ano_fcap:
+                st.caption(f"Fator de capacidade em uso: {mes_fcap:02d}/{ano_fcap}.")
         st.markdown(
-            f"""
-            - **Geração e curtailment:** período selecionado nos
-              filtros.
-            - **Fator de capacidade:** competência
-              {ultimo_mes_completo:02d}/{ultimo_ano_completo}.
+            """
+            - **Geração e curtailment:** período selecionado nos filtros.
+            - **Fator de capacidade:** último mês validado na rotina mensal.
             - **Subestações e linhas de transmissão:** cadastros
               mais recentes disponibilizados pelo ONS.
             """
