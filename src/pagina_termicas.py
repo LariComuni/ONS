@@ -13,7 +13,7 @@ from shapely.geometry import shape
 from shapely.ops import unary_union
 import streamlit as st
 
-from .cobertura_mensal import validar_intervalo
+from .cobertura_mensal import competencias_snapshot, estados_fonte, validar_intervalo
 from .coleta_termicas import (
     CAMPO_MERITO, INSTANTE, SUBSISTEMA, SUBSISTEMAS, abrir_manifesto, ler_snapshot_mes,
 )
@@ -412,7 +412,7 @@ def selecionar_fonte_ene(coluna):
         "Tipo de fonte", list(FONTES_CURTAILMENT_TERMICAS),
         format_func=FONTES_CURTAILMENT_TERMICAS.__getitem__,
         key="term_fonte_ene_individual",
-        help="A fonte selecionada se aplica aos KPIs e ao detalhamento do corte ENE.",
+        help="O período precisa estar completo na base térmica e na fonte renovável selecionada.",
     )
 
 
@@ -431,20 +431,22 @@ def card_coincidencia(sistema, valor, detalhe, volumes=""):
     )
 
 
-def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
-    st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
-               "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
-    cards = []
+def subsistemas_completos(cruzado, esperado):
+    completos = {}
     for sistema in ORDEM_MAPA:
         base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
         horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
-        if faltantes or not horas.equals(esperado):
-            cards.append(card_coincidencia(sistema, "—", "Sem cobertura completa"))
-            continue
-        if base[MERITO].isna().any():
-            cards.append(card_coincidencia(
-                sistema, "—", "Sem cobertura completa de mérito acima da inflexibilidade"))
-            continue
+        if (len(esperado) and horas.equals(esperado)
+                and np.isfinite(base[[MERITO, CORTE]].to_numpy(dtype=float)).all()):
+            completos[sistema] = base
+    return completos
+
+
+def exibir_coincidencia_subsistemas(completos):
+    st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
+               "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
+    cards = []
+    for sistema, base in completos.items():
         com_corte = base[CORTE].gt(0)
         total = int(com_corte.sum())
         if not total:
@@ -463,7 +465,7 @@ def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
     st.html(
         """
         <style>
-        .kpis-subsistemas.kpis-termicas {width: 100%; margin: 0;}
+        .kpis-subsistemas.kpis-termicas {width: 100%; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));}
         .kpis-termicas .kpi-subsistema-icone {font-size: .9rem; font-weight: 750;}
         .kpis-termicas .kpi-subsistema-conteudo {overflow-wrap: anywhere;}
         .kpis-termicas .kpi-termicas-volumes {margin-top: .45rem;}
@@ -477,22 +479,10 @@ def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
                "causou o corte nem que poderia ter sido substituída.")
 
 
-def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
+def exibir_perfil_horario_ene(completas):
     with st.container(border=True, key="card_perfil_ene_termicas"):
         titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
         titulo.html('<div class="titulo-card-grafico">Perfil horário</div>')
-        completas = {}
-        if not faltantes and len(esperado):
-            for sistema in SUBSISTEMAS:
-                base_sistema = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
-                horas = pd.DatetimeIndex(base_sistema[INSTANTE]).sort_values()
-                if horas.equals(esperado) and base_sistema[[MERITO, CORTE]].notna().all().all():
-                    completas[sistema] = base_sistema
-
-        if not completas:
-            st.info("Nenhum subsistema tem cobertura completa para o período e a fonte aplicados.")
-            return
-
         opcoes = list(completas)
         # O seletor precisa ser recriado quando mudam as opções disponíveis.
         chave = "term_compara_sistema_" + "_".join(opcoes)
@@ -525,14 +515,14 @@ def exibir_premissas_termicas():
 **Panorama térmico**
 
 - A base do ONS *Geração Térmica por Motivo de Despacho* traz registros horários por usina. A evolução mensal e o mapa somam a geração verificada em GWh; o heatmap mostra a média em MW para cada hora do dia. O ranking das 10 usinas usa os registros válidos disponíveis por usina.
-- O filtro Eólica ou Solar fotovoltaica vale apenas para **Curtailment x Térmicas**. A cobertura solar do ONS começa em abril/2024.
+- O filtro oferece apenas períodos completos e sem lacunas na base térmica e na base renovável escolhida (eólica ou solar). A cobertura solar do ONS começa em abril/2024.
 
 **Curtailment x Térmicas**
 
 - **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
 - **Corte renovável na hora:** para cada ativo observado, são exigidos dois registros válidos de 30 minutos (`:00` e `:30`). Ambos pertencem à mesma janela do dado térmico. Cada corte classificado como `ENE` é multiplicado por 0,5 hora, e os MWh são somados por hora e subsistema. No perfil, o total dessa hora é expresso como potência média equivalente em MW.
 - **Coincidência na mesma hora:** o corte ENE acumulado e a geração térmica média por mérito acima da inflexibilidade são ambos maiores que zero. Por exemplo, um corte entre 9h30 e 10h coincide com uma média térmica positiva entre 9h e 10h, mas isso não comprova que a térmica gerou na mesma meia-hora ou no mesmo minuto. O percentual divide as horas coincidentes pelo total de horas com corte ENE positivo. Os volumes dos KPIs somam apenas as horas coincidentes.
-- O perfil compara as médias por hora do dia, incluindo as horas válidas sem corte. KPIs e perfil exigem cobertura de todo o período no subsistema: uma hora ausente ou um valor de mérito nulo ou negativo não vira zero. Se não houver nenhuma hora com ENE e a cobertura for completa, o KPI mostra 0 h e o percentual não se aplica.
+- O perfil compara as médias por hora do dia, incluindo as horas válidas sem corte. Só aparecem nos KPIs e no seletor do perfil os subsistemas com cobertura de todo o período nas duas bases: uma hora ausente ou um valor de mérito nulo ou negativo não vira zero. Se não houver nenhuma hora com ENE e a cobertura for completa, o KPI mostra 0 h e o percentual não se aplica.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
 
 **Variáveis utilizadas**
@@ -552,90 +542,111 @@ A variável `val_despfom` (despacho fora da ordem de mérito) não entra na comp
         )
 
 
+@st.cache_data(max_entries=8, show_spinner=False)
+def meses_renovaveis_completos(fonte, estado_arquivos):
+    # O estado dos arquivos invalida o cache quando o snapshot muda.
+    return competencias_snapshot(fonte)
+
+
+def finais_contiguos(competencias, inicio):
+    finais = []
+    mes = inicio
+    while mes in competencias:
+        finais.append(mes)
+        mes += 1
+    return finais
+
+
 def renderizar_pagina_termicas(competencias, snapshot):
     try:
         manifesto, snapshot_termico = abrir_manifesto()
     except (OSError, ValueError):
-        st.warning("Snapshot térmico ainda não disponível ou inválido. Confira a coleta no GitHub Actions.")
+        st.warning("Não foi possível ler a base térmica publicada.")
         return
-    if st.session_state.get("_snapshot_termicas") != snapshot_termico:
+    identidade = (snapshot_termico, snapshot)
+    if st.session_state.get("_snapshot_termicas") != identidade:
         st.session_state.pop("term_resultado", None)
-        st.session_state["_snapshot_termicas"] = snapshot_termico
-    if not manifesto["files"]:
-        st.info("Nenhum mês térmico publicado ainda. Execute a coleta no GitHub Actions.")
-        return
-    if not competencias:
-        st.info("Não há meses completos disponíveis para esta análise.")
-    else:
-        anos = sorted({m.year for m in competencias})
-        meses = lambda ano: sorted(m.month for m in competencias if m.year == ano)
-        nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
-        fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
-        with st.container(border=True, key="filtros_termicas"):
-            a, b, c, d, fonte, e = st.columns(
-                [0.8, 1.3, 0.8, 1.3, 1.9, 1.0], vertical_alignment="bottom",
-            )
-            ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
-            mi = b.selectbox("Mês inicial", meses(ai), index=len(meses(ai))-1,
-                             format_func=fmt, key="term_mes_i")
-            af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
-            mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
-            fontes = selecionar_fonte_ene(fonte)
-            aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
-            status = st.empty()
-        if aplicar:
-            st.session_state.pop("term_resultado", None)
+        st.session_state["_snapshot_termicas"] = identidade
+    nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
+    fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
+    with st.container(border=True, key="filtros_termicas"):
+        a, b, c, d, fonte, e = st.columns(
+            [0.8, 1.3, 0.8, 1.3, 1.9, 1.0], vertical_alignment="bottom",
+        )
+        fontes = selecionar_fonte_ene(fonte)
+        codigo = fontes[0]
+        renovaveis = meses_renovaveis_completos(codigo, estados_fonte(codigo)) if competencias else frozenset()
+        meses_comuns = set(competencias) & renovaveis
+        if codigo == "UFV":
+            meses_comuns = {m for m in meses_comuns if (m.year, m.month) >= INICIO_COBERTURA_UFV}
+        status = st.empty()
+        if meses_comuns:
+            anos = sorted({m.year for m in meses_comuns})
+            ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key=f"term_ano_i_{codigo}_{anos}")
+            meses_i = sorted(m.month for m in meses_comuns if m.year == ai)
+            mi = b.selectbox("Mês inicial", meses_i, index=len(meses_i)-1,
+                             format_func=fmt, key=f"term_mes_i_{codigo}_{ai}_{meses_i}")
             inicio = pd.Period(year=ai, month=mi, freq="M")
+            finais = finais_contiguos(meses_comuns, inicio)
+            anos_f = sorted({m.year for m in finais})
+            af = c.selectbox("Ano final", anos_f, key=f"term_ano_f_{codigo}_{anos_f}")
+            meses_f = [m.month for m in finais if m.year == af]
+            mf = d.selectbox("Mês final", meses_f, index=len(meses_f)-1,
+                             format_func=fmt, key=f"term_mes_f_{codigo}_{af}_{meses_f}")
             fim = pd.Period(year=af, month=mf, freq="M")
-            try:
-                validar_intervalo(competencias, inicio, fim)
-            except ValueError as erro:
-                status.warning(str(erro))
-            else:
-                with status.container():
-                    with st.spinner(
-                        f"Coletando e processando os dados de {inicio:%m/%Y} a {fim:%m/%Y}. "
-                        "A primeira execução pode levar alguns minutos."
-                    ):
-                        horario, usinas, registros, faltantes = carregar_termicas(
-                            inicio, fim, manifesto, snapshot_termico)
-                if faltantes:
-                    status.info("Não há cobertura completa para o período selecionado.")
-                elif horario.empty:
-                    status.info("Nenhuma hora térmica válida no período. Confira o snapshot no GitHub Actions.")
-                else:
-                    st.session_state["term_resultado"] = (inicio, fim, horario, usinas, registros, fontes)
+        else:
+            for coluna, rotulo in zip((a, b, c, d), ("Ano inicial", "Mês inicial", "Ano final", "Mês final")):
+                coluna.selectbox(rotulo, [], disabled=True)
+            status.info("Nenhum mês disponível em comum para a fonte selecionada.")
+        aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar",
+                            disabled=not meses_comuns)
 
-        resultado = st.session_state.get("term_resultado")
-        if resultado is not None:
-            if (len(resultado) != 6 or resultado[-1] not in FONTES_CURTAILMENT_TERMICAS
-                    or any(mes not in competencias for mes in
-                           pd.period_range(resultado[0], resultado[1], freq="M"))):
-                st.session_state.pop("term_resultado", None)
-            else:
-                inicio, fim, _, _, registros, _ = resultado
-                status.html(
-                    '<div class="resumo-subsistemas-filtros">'
-                    '<span class="resumo-subsistemas-indicador">●</span><span>'
-                    f'Foram processados <strong>{numero(registros, 0)} registros</strong> no período de '
-                    f'<strong>{inicio:%m/%Y}</strong> a <strong>{fim:%m/%Y}</strong>, '
-                    'para a fonte <strong>térmica</strong>.</span></div>'
-                )
+    resultado = st.session_state.get("term_resultado")
+    if resultado is not None and (
+        len(resultado) != 7 or resultado[5] != fontes
+        or not set(pd.period_range(resultado[0], resultado[1], freq="M")).issubset(meses_comuns)
+    ):
+        st.session_state.pop("term_resultado", None)
+        resultado = None
+
+    if aplicar and meses_comuns:
+        st.session_state.pop("term_resultado", None)
+        resultado = None
+        validar_intervalo(meses_comuns, inicio, fim)
+        with status.container(), st.spinner(
+            f"Coletando e processando os dados de {inicio:%m/%Y} a {fim:%m/%Y}. "
+            "A primeira execução pode levar alguns minutos."
+        ):
+            horario, usinas, registros, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
+            completos = {}
+            if not faltantes and not horario.empty:
+                cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
+                if not faltantes:
+                    esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+                    completos = subsistemas_completos(cruzado, esperado)
+        if faltantes:
+            status.error("Não foi possível ler todas as bases do período. Tente novamente após a atualização dos dados.")
+        elif not completos:
+            status.info("Não há dados comparáveis para o período e a fonte selecionados.")
+        else:
+            resultado = (inicio, fim, horario, usinas, registros, fontes, completos)
+            st.session_state["term_resultado"] = resultado
+
+    if resultado is not None:
+        inicio, fim, horario, usinas, registros, _, completos = resultado
+        status.html(
+            '<div class="resumo-subsistemas-filtros">'
+            '<span class="resumo-subsistemas-indicador">●</span><span>'
+            f'Foram processados <strong>{numero(registros, 0)} registros</strong> no período de '
+            f'<strong>{inicio:%m/%Y}</strong> a <strong>{fim:%m/%Y}</strong>, '
+            'para a fonte <strong>térmica</strong>.</span></div>'
+        )
 
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
-
     with st.container(key="pagina_termicas"):
-        if not competencias or "term_resultado" not in st.session_state:
-            return
-        inicio, fim, horario, usinas, _, fontes = st.session_state["term_resultado"]
-        panorama(horario, usinas, inicio, fim)
-        st.subheader("Curtailment x Térmicas")
-        if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
-            st.info("A comparação com solar começa em abril/2024. "
-                    "Os gráficos de despacho térmico mantêm o período selecionado.")
-        with st.spinner("Cruzando os dados horários do ONS para os KPIs de coincidência…"):
-            cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
-        esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
-        exibir_coincidencia_subsistemas(cruzado, esperado, faltantes)
-        exibir_perfil_horario_ene(cruzado, esperado, faltantes)
+        if resultado is not None:
+            panorama(horario, usinas, inicio, fim)
+            st.subheader("Curtailment x Térmicas")
+            exibir_coincidencia_subsistemas(completos)
+            exibir_perfil_horario_ene(completos)
         exibir_premissas_termicas()
