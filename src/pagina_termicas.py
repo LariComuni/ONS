@@ -429,8 +429,6 @@ def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
         colunas = [MERITO, CORTE]
         perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
                   .reindex(range(24)).rename_axis("Hora").reset_index())
-        st.caption("O corte soma os dois intervalos de 30 minutos em MWh "
-                   "e é mostrado como potência equivalente em MW.")
         exibir_grafico(perfil, "Hora", colunas, "MW médios", "Hora do dia")
 
 
