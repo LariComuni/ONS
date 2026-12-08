@@ -504,7 +504,8 @@ def preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, s
     valido = merito_valido(tabela) & np.isfinite(tabela[CORTE])
     tabela["Coincidência"] = (tabela[MERITO].gt(0) & tabela[CORTE].gt(0)).astype("boolean").where(valido)
     tabela[MERITO] = tabela[MERITO].where(merito_valido(tabela))
-    tabela[CORTE] = tabela[CORTE].where(np.isfinite(tabela[CORTE]))
+    # O cruzamento guarda MWh de meia hora; a exportação mostra a potência média desse intervalo.
+    tabela[CORTE] = tabela[CORTE].where(np.isfinite(tabela[CORTE])).div(0.5)
     tabela.insert(2, "Fonte renovável", FONTES_CURTAILMENT_TERMICAS[fontes])
     instantes = tabela.pop(INSTANTE)
     tabela.insert(0, "Data", instantes.dt.date)
@@ -513,7 +514,7 @@ def preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, s
         SUBSISTEMA: "Subsistema",
         GERACAO: "val_verifgeracao (MWmed)",
         MERITO: "val_verifordemdemeritoacimadainflex (MWmed)",
-        CORTE: "Curtailment ENE (MWh)",
+        CORTE: "Curtailment ENE (MWmed)",
     })
 
 
@@ -526,7 +527,7 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
                 <div class="titulo-card-grafico">Exportação detalhada</div>
                 <div class="subtitulo-exportacao-subsistemas">
                     {inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}.<br>
-                    Uma linha por hora (Brasília) e subsistema. Corte ENE apenas no intervalo das :00.
+                    Uma linha por hora (Brasília) e subsistema. Corte ENE em MWmed, apenas no intervalo das :00.
                     Coincidência em branco quando a hora não é avaliável.
                 </div>
             </div>
@@ -537,7 +538,7 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
             return
         sistemas = tuple(s for s in ORDEM_MAPA if s in selecionados)
 
-        chave = (inicio, fim, fontes, sistemas, "data-hora-v2")
+        chave = (inicio, fim, fontes, sistemas, "data-hora-mwmed-v3")
         arquivo = st.session_state.get("term_arquivo_horario")
         if arquivo is not None and arquivo[0] != chave:
             st.session_state.pop("term_arquivo_horario", None)
