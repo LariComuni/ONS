@@ -1,6 +1,7 @@
 """Panorama térmico do ONS e cruzamento descritivo com os cortes ENE."""
 import json
 from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -222,7 +223,7 @@ FUNDO_TRANSPARENTE = "rgba(0,0,0,0)"
 CONFIG_GRAFICOS = dict(displayModeBar=False, responsive=True)
 
 
-def figura_mensal_despacho(horario, inicio, fim, selecionar):
+def preparar_despacho_mensal(horario, inicio, fim, selecionar):
     meses = pd.period_range(inicio, fim, freq="M")
     dados = horario.assign(mes=horario[INSTANTE].dt.to_period("M"))
     grupos = dados.groupby(["mes", SUBSISTEMA], observed=True)[GERACAO]
@@ -230,9 +231,15 @@ def figura_mensal_despacho(horario, inicio, fim, selecionar):
         grupos.size().index.get_level_values("mes").days_in_month * 24
     )) / 1000).unstack(SUBSISTEMA).reindex(index=meses, columns=list(CORES_SUBSISTEMAS))
     sistemas = list(CORES_SUBSISTEMAS) if selecionar == "SIN" else [selecionar]
-    rotulos = meses.strftime("%m/%Y")
+    mensal = mensal.loc[:, sistemas]
+    mensal.index = meses.strftime("%m/%Y")
+    return mensal
+
+
+def figura_mensal_despacho(mensal):
+    rotulos = mensal.index
     fig = go.Figure()
-    for sistema in sistemas:
+    for sistema in mensal.columns:
         fig.add_bar(x=rotulos, y=mensal[sistema].tolist(), name=sistema,
                     marker=dict(color=CORES_SUBSISTEMAS[sistema], line=dict(color="white", width=0.7)),
                     hovertemplate=(f"<b>{sistema}</b><br>Mês: %{{x}}"
@@ -279,6 +286,29 @@ def figura_heatmap_despacho(medias):
     return fig
 
 
+def gerar_excel_despacho(tabela):
+    buffer = BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as escritor:
+        tabela.to_excel(escritor, sheet_name="Dados", index=False)
+        planilha = escritor.sheets["Dados"]
+        planilha.freeze_panes = "A2"
+        planilha.auto_filter.ref = planilha.dimensions
+        for cabecalho in planilha[1]:
+            planilha.column_dimensions[cabecalho.column_letter].width = max(16, len(cabecalho.value) + 3)
+    return buffer.getvalue()
+
+
+def baixar_dados_despacho(tabela, inicio, fim, nome, estilo, ajuda):
+    # As chaves dos contêineres reutilizam o estilo de download da aba Subsistemas.
+    with st.container(key=estilo, width="content"):
+        st.download_button(
+            label="Baixar", data=gerar_excel_despacho(tabela),
+            file_name=f"SINmulator_{nome}_{inicio}_{fim}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            help=ajuda, on_click="ignore", key=f"term_baixar_{estilo}",
+        )
+
+
 def painel_despacho(horario, inicio, fim):
     totais, medias = preparar_visao_despacho(horario, inicio, fim)
     with st.container(key="linha_despacho_termicas"):
@@ -298,20 +328,38 @@ def painel_despacho(horario, inicio, fim):
         """)
         col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
         with col_evolucao, st.container(border=True, key="card_mensal_termicas"):
-            titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
+            titulo, filtro, download = st.columns([2.8, 1.2, 0.32], vertical_alignment="center")
             titulo.html('<div class="titulo-card-grafico">Evolução mensal do despacho térmico</div>')
             selecionar = filtro.selectbox("Subsistema", ["SIN", *CORES_SUBSISTEMAS],
                                           key="term_panorama_sistema", label_visibility="collapsed",
                                           format_func=lambda s: "Todos (SIN)" if s == "SIN" else s)
-            st.plotly_chart(figura_mensal_despacho(horario, inicio, fim, selecionar),
+            mensal = preparar_despacho_mensal(horario, inicio, fim, selecionar)
+            tabela = mensal.rename_axis("Mês").reset_index().melt(
+                id_vars="Mês", var_name="Subsistema", value_name="Despacho (GWh)",
+            )
+            with download:
+                baixar_dados_despacho(tabela, inicio, fim, f"despacho_termico_mensal_{selecionar}",
+                                      "download_mensal", "Baixar os dados da evolução mensal")
+            st.plotly_chart(figura_mensal_despacho(mensal),
                             width="stretch", height="stretch", config=CONFIG_GRAFICOS,
                             key="term_mensal_grafico")
         with col_mapa, st.container(border=True, key="card_mapa_termicas"):
-            st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
+            with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+                st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>', width="content")
+                tabela = totais.rename_axis("Subsistema").reset_index(name="Despacho (GWh)")
+                baixar_dados_despacho(tabela, inicio, fim, "despacho_termico_por_subsistema",
+                                      "download_corte", "Baixar os dados do mapa de despacho")
             st.plotly_chart(figura_mapa_despacho(totais), width="stretch", height="stretch",
                             config=CONFIG_GRAFICOS, key="term_mapa_grafico")
     with st.container(border=True, key="card_perfil_termicas"):
-        st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>')
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>',
+                    width="content")
+            tabela = medias.T.rename_axis("Hora do dia").reset_index().melt(
+                id_vars="Hora do dia", var_name="Subsistema", value_name="Despacho médio (MW)",
+            )
+            baixar_dados_despacho(tabela, inicio, fim, "perfil_horario_despacho_termico",
+                                  "download_heatmap", "Baixar os dados do perfil horário de despacho")
         st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
                         config=CONFIG_GRAFICOS, key="term_perfil_grafico")
 
