@@ -7,6 +7,7 @@ materializando apenas esses perfis e os cadastros, sem guardar bases anuais.
 from datetime import date
 import pandas as pd
 from .leitura_parquet import carregar_periodo_parquet
+from .fator_capacidade_mapa import ultimas_capacidades
 from .subestacoes_mapa import preparar_subestacoes_mapa
 from .enriquecimento_geografico import reduzir_fator_capacidade, enriquecer_curtailment
 from .pipeline import (validar_periodo, validar_fontes, carregar_bases_auxiliares,
@@ -67,29 +68,8 @@ def finalizar_perfis_mapa(stats, cadastro):
 
 
 def indexar_capacidade_instalada(fcap):
-    """Último valor válido por ativo do cadastro mensal, sem somar horas."""
-    campos = ["nom_usina_conjunto", "id_ons", "din_instante", "val_capacidadeinstalada"]
-    if not set(campos).issubset(fcap.columns):
-        return {}
-
-    base = fcap[campos].copy()
-    base["nome"] = base["nom_usina_conjunto"].astype("string").str.strip().str.casefold()
-    base["id"] = base["id_ons"].astype("string").str.strip().str.upper().replace({"": pd.NA, "-": pd.NA})
-    base["instante"] = pd.to_datetime(base["din_instante"], errors="coerce")
-    base["mw"] = pd.to_numeric(
-        base["val_capacidadeinstalada"].astype("string").str.strip().str.replace(",", ".", regex=False),
-        errors="coerce",
-    )
-    base = base[base["nome"].notna() & base["nome"].ne("")]
-    ids_por_nome = base.groupby("nome", observed=True)["id"].nunique()
-    # O Mapa já relaciona os cadastros por nome. Nomes ambíguos não recebem potência.
-    base = base[~base["nome"].isin(ids_por_nome[ids_por_nome.ne(1)].index)]
-    base = base[base["id"].notna() & base["instante"].notna()
-                & base["mw"].ge(0) & base["mw"].lt(float("inf"))]
-    ultimo = base.groupby("nome", observed=True)["instante"].transform("max")
-    ultimos = base[base["instante"].eq(ultimo)][["nome", "mw"]].drop_duplicates()
-    unicos = ultimos[~ultimos["nome"].duplicated(keep=False)]
-    return {nome: float(mw) for nome, mw in unicos.itertuples(index=False, name=None)}
+    ultimas = ultimas_capacidades(fcap)
+    return dict(zip(ultimas["nome"], ultimas["val_capacidadeinstalada"].astype(float)))
 
 
 def preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,

@@ -6,6 +6,8 @@ from io import BytesIO
 import pandas as pd
 import requests
 
+from .fator_capacidade_mapa import ler_fator_capacidade_mapa
+
 # URLS DAS BASES AUXILIARES DO ONS
 
 URL_FATOR_CAPACIDADE = (
@@ -261,27 +263,8 @@ def carregar_ultimo_fator_capacidade_completo(
     data_referencia=None,
     timeout=180,
 ):
-    """
-    Carrega automaticamente a última competência mensal
-    completa do fator de capacidade.
-
-    Retorno
-    -------
-    tuple
-        DataFrame, ano e mês da competência carregada.
-    """
-
-    ano, mes = obter_ultima_competencia_completa(
-        data_referencia=data_referencia,
-    )
-
-    df = carregar_fator_capacidade(
-        ano=ano,
-        mes=mes,
-        timeout=timeout,
-    )
-
-    return df, ano, mes
+    """Lê o último cadastro validado, sem baixar a base horária no app."""
+    return ler_fator_capacidade_mapa()
 
 
 # ============================================================
