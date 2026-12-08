@@ -292,7 +292,15 @@ def painel_despacho(horario, inicio, fim):
                         width="stretch", config=CONFIG_GRAFICOS, key="term_mensal_grafico")
     with col_mapa, st.container(border=True, key="card_mapa_termicas"):
         st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
-        st.plotly_chart(figura_mapa_despacho(totais), width="stretch",
+        st.html("""
+            <style>
+            .st-key-card_mapa_termicas { container-type: inline-size; }
+            .st-key-card_mapa_termicas .st-key-term_mapa_grafico {
+                height: clamp(218px, 83cqw, 560px) !important;
+            }
+            </style>
+        """)
+        st.plotly_chart(figura_mapa_despacho(totais), width="stretch", height="stretch",
                         config=CONFIG_GRAFICOS, key="term_mapa_grafico")
     with st.container(border=True, key="card_perfil_termicas"):
         st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>')
