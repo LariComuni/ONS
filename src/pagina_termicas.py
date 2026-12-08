@@ -340,14 +340,14 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
-FONTES_CURTAILMENT_TERMICAS = ("EOL", "UFV")
+FONTES_CURTAILMENT_TERMICAS = {("EOL",): "Eólica", ("UFV",): "Solar fotovoltaica"}
 
 
 def selecionar_fonte_ene(coluna):
     return coluna.selectbox(
-        "Tipo de fonte", [FONTES_CURTAILMENT_TERMICAS],
-        format_func=lambda _: "Eólica e Solar fotovoltaica",
-        key="term_fonte_ene_combinada",
+        "Tipo de fonte", list(FONTES_CURTAILMENT_TERMICAS),
+        format_func=FONTES_CURTAILMENT_TERMICAS.__getitem__,
+        key="term_fonte_ene_individual",
         help="A fonte selecionada se aplica aos KPIs e ao detalhamento do corte ENE.",
     )
 
@@ -488,7 +488,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
 
         resultado = st.session_state.get("term_resultado")
         if resultado is not None:
-            if (len(resultado) != 6 or resultado[-1] != FONTES_CURTAILMENT_TERMICAS
+            if (len(resultado) != 6 or resultado[-1] not in FONTES_CURTAILMENT_TERMICAS
                     or any(mes not in competencias for mes in
                            pd.period_range(resultado[0], resultado[1], freq="M"))):
                 st.session_state.pop("term_resultado", None)
