@@ -90,6 +90,9 @@ class BuscaSubestacoes(Search):
             {{ this._parent.get_name() }}.addLayer({{ this.layer.get_name() }});
         });
         {{ this._parent.get_name() }}.addControl(controle_{{ this.get_name() }});
+        // O Leaflet Search monta a camada ao registrar a busca.
+        // Mantenha-a oculta até a seleção no controle ou na busca.
+        {{ this._parent.get_name() }}.removeLayer({{ this.layer.get_name() }});
         {% endmacro %}
     """)
 
