@@ -351,35 +351,64 @@ def selecionar_fonte_ene(coluna):
     )
 
 
+def card_coincidencia(sistema, valor, detalhe, volumes=""):
+    """Usa o mesmo componente visual de KPI da aba Subsistemas."""
+    cor = {"N": "mes", "NE": "subsistema", "S": "tipo", "SE": "corte"}[sistema]
+    return (
+        '<article class="kpi-subsistema-card">'
+        f'<div class="kpi-subsistema-icone kpi-icone-{cor}">'
+        f'<span aria-hidden="true">{sistema}</span></div>'
+        '<div class="kpi-subsistema-conteudo">'
+        f'<div class="kpi-subsistema-titulo">{REGIAO[sistema]}</div>'
+        f'<div class="kpi-subsistema-valor">{valor}</div>'
+        f'<div class="kpi-subsistema-detalhe">{detalhe}</div>'
+        f'{volumes}</div></article>'
+    )
+
+
 def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
     st.subheader("Coincidência entre corte ENE e geração por mérito acima da inflexibilidade")
     st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
                "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
-    for sistema, coluna in zip(ORDEM_MAPA, st.columns(4)):
-        with coluna.container(border=True):
-            st.markdown(f"**{sistema} · {REGIAO[sistema]}**")
-            base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
-            horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
-            if faltantes or not horas.equals(esperado):
-                st.caption("Sem cobertura completa")
-                continue
-            if base[MERITO].isna().any():
-                st.caption("Sem cobertura completa de mérito acima da inflexibilidade")
-                continue
-            com_corte = base[CORTE].gt(0)
-            total = int(com_corte.sum())
-            if not total:
-                st.metric("Horas com coincidência", "0 h")
-                st.caption("Sem horas com corte ENE; percentual não se aplica.")
-                continue
-            concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
-            n = len(concomitantes)
-            st.metric("Horas com coincidência", f"{numero(n, 0)} h")
-            st.caption(f"{numero(100 * n / total)}% de {numero(total, 0)} horas com corte ENE")
-            st.caption(
-                f"Corte ENE: {numero(concomitantes[CORTE].sum())} MWh  \n"
-                f"Acima da inflexibilidade: {numero(concomitantes[MERITO].sum())} MWh"
-            )
+    cards = []
+    for sistema in ORDEM_MAPA:
+        base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
+        horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
+        if faltantes or not horas.equals(esperado):
+            cards.append(card_coincidencia(sistema, "—", "Sem cobertura completa"))
+            continue
+        if base[MERITO].isna().any():
+            cards.append(card_coincidencia(
+                sistema, "—", "Sem cobertura completa de mérito acima da inflexibilidade"))
+            continue
+        com_corte = base[CORTE].gt(0)
+        total = int(com_corte.sum())
+        if not total:
+            cards.append(card_coincidencia(
+                sistema, "0 h", "Sem horas com corte ENE; percentual não se aplica."))
+            continue
+        concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
+        n = len(concomitantes)
+        detalhe = f"{numero(100 * n / total)}% de {numero(total, 0)} horas com corte ENE"
+        volumes = (
+            '<div class="kpi-subsistema-detalhe kpi-termicas-volumes">'
+            f'Corte ENE: {numero(concomitantes[CORTE].sum())} MWh<br>'
+            f'Acima da inflexibilidade: {numero(concomitantes[MERITO].sum())} MWh</div>'
+        )
+        cards.append(card_coincidencia(sistema, f"{numero(n, 0)} h", detalhe, volumes))
+    st.html(
+        """
+        <style>
+        .kpis-subsistemas.kpis-termicas {width: 100%; margin: 0;}
+        .kpis-termicas .kpi-subsistema-icone {font-size: .9rem; font-weight: 750;}
+        .kpis-termicas .kpi-subsistema-conteudo {overflow-wrap: anywhere;}
+        .kpis-termicas .kpi-termicas-volumes {margin-top: .45rem;}
+        @media (max-width: 480px) {
+            .kpis-subsistemas.kpis-termicas {grid-template-columns: minmax(0, 1fr);}
+        }
+        </style>
+        """ + '<div class="kpis-subsistemas kpis-termicas">' + "".join(cards) + "</div>"
+    )
     st.caption("Os volumes são das horas de coincidência. Isso não indica que a geração térmica "
                "causou o corte nem que poderia ter sido substituída.")
 
