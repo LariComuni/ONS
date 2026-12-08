@@ -67,27 +67,28 @@ def carregar_termicas(inicio, fim, manifesto, snapshot):
 
 
 def compactar_corte_ene(base):
-    """Exige os dois intervalos nativos por ativo antes de filtrar ENE."""
+    """Considera apenas o intervalo de 30 minutos iniciado na hora cheia."""
     dados = base[[INSTANTE, SUBSISTEMA, "id_ons", "cod_razaorestricao", "val_curtailment"]].copy()
     dados[SUBSISTEMA] = dados[SUBSISTEMA].astype("string").str.strip()
-    dados = dados[dados[SUBSISTEMA].isin(SUBSISTEMAS)]
-    dados["hora"] = dados[INSTANTE].dt.floor("h")
+    dados = dados.loc[
+        dados[SUBSISTEMA].isin(SUBSISTEMAS)
+        & dados[INSTANTE].eq(dados[INSTANTE].dt.floor("h"))
+    ].copy()
     dados["_valido"] = (
-        dados[INSTANTE].eq(dados[INSTANTE].dt.floor("30min"))
-        & np.isfinite(dados["val_curtailment"])
+        np.isfinite(dados["val_curtailment"])
         & dados["id_ons"].notna()
     )
     dados[CORTE] = dados["val_curtailment"].where(
         dados["cod_razaorestricao"].eq("ENE").fillna(False), 0.0
     ).mul(0.5)
-    por_ativo = dados.groupby([SUBSISTEMA, "hora", "id_ons"], observed=True, dropna=False)
+    por_ativo = dados.groupby([SUBSISTEMA, INSTANTE, "id_ons"], observed=True, dropna=False)
     energia = por_ativo[CORTE].sum(min_count=1).to_frame()
     energia["_valido"] = (
-        por_ativo.size().eq(2) & por_ativo[INSTANTE].nunique().eq(2) & por_ativo["_valido"].all()
+        por_ativo.size().eq(1) & por_ativo["_valido"].all()
     )
     por_hora = energia.groupby(level=[0, 1], observed=True)
     return (por_hora[CORTE].sum(min_count=1).loc[por_hora["_valido"].all()]
-            .reset_index().rename(columns={"hora": INSTANTE}))
+            .reset_index())
 
 
 @st.cache_data(max_entries=64, show_spinner=False)
@@ -448,7 +449,7 @@ def subsistemas_completos(cruzado, esperado):
 
 
 def exibir_coincidencia_subsistemas(completos):
-    st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
+    st.caption("Horas em que houve corte ENE no registro das :00 e geração térmica verificada por ordem de mérito "
                "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
     cards = []
     for sistema, base in completos.items():
@@ -534,8 +535,8 @@ def exibir_premissas_termicas():
 **Curtailment x Térmicas**
 
 - **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
-- **Corte renovável na hora:** para cada ativo observado, são exigidos dois registros válidos de 30 minutos (`:00` e `:30`). Ambos pertencem à mesma janela do dado térmico. Cada corte classificado como `ENE` é multiplicado por 0,5 hora, e os MWh são somados por hora e subsistema. No perfil, o total dessa hora é expresso como potência média equivalente em MW.
-- **Coincidência na mesma hora:** o corte ENE acumulado e a geração térmica média por mérito acima da inflexibilidade são ambos maiores que zero. Por exemplo, um corte entre 9h30 e 10h coincide com uma média térmica positiva entre 9h e 10h, mas isso não comprova que a térmica gerou na mesma meia-hora ou no mesmo minuto. O percentual divide as horas coincidentes pelo total de horas válidas com corte ENE positivo. Os volumes dos KPIs somam apenas as horas coincidentes.
+- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação. No perfil, o corte dos primeiros 30 minutos é expresso como potência média equivalente na hora.
+- **Coincidência:** há corte ENE positivo no registro das `:00` e geração térmica média positiva por mérito acima da inflexibilidade na hora correspondente. Um corte apenas às 9h30 não conta; um corte às 9h conta se o mérito térmico médio das 9h às 10h for positivo. Isso não identifica em qual meia-hora a térmica gerou. O percentual divide as horas coincidentes pelas horas válidas com corte ENE no registro das `:00`. Os volumes dos KPIs somam apenas as horas coincidentes.
 - **KPIs:** o subsistema precisa ter registros para todo o período nas duas bases. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
 - **Perfil horário:** compara as médias por hora do dia, incluindo horas válidas sem corte. O seletor mantém apenas subsistemas com valores válidos nas duas séries em todas as horas do período.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
