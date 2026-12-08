@@ -401,7 +401,7 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
             partes.append(cruzar_horas(calor, cortes))
         except (OSError, ValueError, KeyError):
             faltantes.append(mes)
-    vazio = pd.DataFrame(columns=chaves + [MERITO, FOM, CORTE])
+    vazio = horario.iloc[:0].assign(**{CORTE: pd.Series(dtype="float64")})
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
@@ -487,6 +487,52 @@ def exibir_coincidencia_subsistemas(completos):
         </style>
         """ + '<div class="kpis-subsistemas kpis-termicas">' + "".join(cards) + "</div>"
     )
+
+
+def preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas):
+    """Mantém a grade horária e distingue falta de dados de ausência de coincidência."""
+    chaves = [INSTANTE, SUBSISTEMA]
+    horas = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+    grade = pd.MultiIndex.from_product([horas, sistemas], names=chaves).to_frame(index=False)
+    tabela = (grade.merge(horario[chaves + [GERACAO, MERITO]], on=chaves, how="left",
+                          validate="one_to_one")
+                   .merge(cortes, on=chaves, how="left", validate="one_to_one"))
+    valido = merito_valido(tabela) & np.isfinite(tabela[CORTE])
+    tabela["Coincidência"] = (tabela[MERITO].gt(0) & tabela[CORTE].gt(0)).astype("boolean").where(valido)
+    tabela[MERITO] = tabela[MERITO].where(merito_valido(tabela))
+    tabela[CORTE] = tabela[CORTE].where(np.isfinite(tabela[CORTE]))
+    tabela.insert(2, "Fonte renovável", FONTES_CURTAILMENT_TERMICAS[fontes])
+    return tabela.rename(columns={
+        INSTANTE: "Data e hora (Brasília)", SUBSISTEMA: "Subsistema",
+        GERACAO: "val_verifgeracao (MWmed)",
+        MERITO: "val_verifordemdemeritoacimadainflex (MWmed)",
+        CORTE: "Curtailment ENE (MWh)",
+    })
+
+
+def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
+    with st.container(border=True, key="card_download_horario_termicas"):
+        st.subheader("Download detalhado")
+        st.caption(f"{inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}. "
+                   "Uma linha por hora e subsistema. O corte ENE considera apenas o intervalo das :00. "
+                   "Coincidência em branco indica que não foi possível avaliar a hora.")
+        filtro, botao = st.columns([3, 1], vertical_alignment="bottom")
+        selecionados = filtro.multiselect("Subsistemas", ORDEM_MAPA, default=list(ORDEM_MAPA),
+                                          key="term_export_subsistemas")
+        if not selecionados:
+            return
+        sistemas = tuple(s for s in ORDEM_MAPA if s in selecionados)
+
+        def preparar_arquivo():
+            dados = preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas)
+            return gerar_excel_despacho(dados)
+
+        botao.download_button(
+            "Baixar Excel", data=preparar_arquivo,
+            file_name=f"SINmulator_termicas_horario_{fontes[0]}_{inicio}_{fim}_{'-'.join(sistemas)}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            on_click="ignore", key="term_baixar_detalhado",
+        )
 
 
 def exibir_premissas_termicas():
@@ -591,7 +637,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
 
     resultado = st.session_state.get("term_resultado")
     if resultado is not None and (
-        len(resultado) != 7 or resultado[5] != fontes
+        len(resultado) != 8 or resultado[5] != fontes
         or not set(pd.period_range(resultado[0], resultado[1], freq="M")).issubset(meses_comuns)
     ):
         st.session_state.pop("term_resultado", None)
@@ -607,21 +653,23 @@ def renderizar_pagina_termicas(competencias, snapshot):
         ):
             horario, usinas, registros, faltantes = carregar_termicas(inicio, fim, manifesto, snapshot_termico)
             completos = {}
+            cortes = horario[[INSTANTE, SUBSISTEMA]].iloc[:0].assign(**{CORTE: pd.Series(dtype="float64")})
             if not faltantes and not horario.empty:
                 cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
                 if not faltantes:
+                    cortes = cruzado[[INSTANTE, SUBSISTEMA, CORTE]]
                     esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
                     completos = subsistemas_completos(cruzado, esperado)
         if faltantes:
             status.error("Não foi possível ler todas as bases do período. Tente novamente após a atualização dos dados.")
-        elif not completos:
-            status.info("Não há dados comparáveis para o período e a fonte selecionados.")
+        elif horario.empty:
+            status.info("Não há dados térmicos para o período selecionado.")
         else:
-            resultado = (inicio, fim, horario, usinas, registros, fontes, completos)
+            resultado = (inicio, fim, horario, usinas, registros, fontes, completos, cortes)
             st.session_state["term_resultado"] = resultado
 
     if resultado is not None:
-        inicio, fim, horario, usinas, registros, _, completos = resultado
+        inicio, fim, horario, usinas, registros, fontes, completos, cortes = resultado
         status.html(
             '<div class="resumo-subsistemas-filtros">'
             '<span class="resumo-subsistemas-indicador">●</span><span>'
@@ -634,7 +682,11 @@ def renderizar_pagina_termicas(competencias, snapshot):
     with st.container(key="pagina_termicas"):
         if resultado is not None:
             st.subheader("Curtailment x Térmicas")
-            exibir_coincidencia_subsistemas(completos)
+            if completos:
+                exibir_coincidencia_subsistemas(completos)
+            else:
+                st.info("Não há subsistemas com cobertura comparável para todo o período.")
             st.subheader("Panorama do despacho térmico")
             panorama(horario, usinas, inicio, fim)
+            exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes)
         exibir_premissas_termicas()
