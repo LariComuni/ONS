@@ -341,21 +341,19 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
-def filtros_comparacao():
-    col1, col2 = st.columns(2)
-    selecionar = col1.selectbox("Subsistema dos gráficos", SUBSISTEMAS, index=1,
-                               key="term_compara_sistema", format_func=REGIAO.get)
-    fontes = col2.selectbox("Fonte do curtailment", [("EOL", "UFV"), ("EOL",), ("UFV",)],
-                           format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar",
-                                                 "EOL+UFV": "Eólica e solar"}["+".join(f)],
-                           key="term_compara_fonte")
-    return selecionar, fontes
+def selecionar_fonte_ene():
+    return st.selectbox(
+        "Fonte do curtailment nos KPIs", [("EOL", "UFV"), ("EOL",), ("UFV",)],
+        format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar",
+                               "EOL+UFV": "Eólica e solar"}["+".join(f)],
+        key="term_compara_fonte",
+    )
 
 
 def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
     st.subheader("Coincidência entre corte ENE e geração por mérito acima da inflexibilidade")
-    st.caption("Proporção de horas com corte ENE em que também houve geração térmica "
-               "por mérito acima da inflexibilidade no mesmo subsistema.")
+    st.caption("Horas em que houve corte ENE e geração térmica verificada por ordem de mérito "
+               "acima da inflexibilidade (MWmed > 0), no mesmo subsistema.")
     for sistema, coluna in zip(ORDEM_MAPA, st.columns(4)):
         with coluna.container(border=True):
             st.markdown(f"**{sistema} · {REGIAO[sistema]}**")
@@ -370,13 +368,13 @@ def exibir_coincidencia_subsistemas(cruzado, esperado, faltantes):
             com_corte = base[CORTE].gt(0)
             total = int(com_corte.sum())
             if not total:
-                st.metric("Horas com corte ENE", "0 h")
-                st.caption("Percentual não se aplica.")
+                st.metric("Horas com coincidência", "0 h")
+                st.caption("Sem horas com corte ENE; percentual não se aplica.")
                 continue
             concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
             n = len(concomitantes)
-            st.metric("Horas com coincidência", f"{numero(100 * n / total)}%")
-            st.caption(f"{numero(n, 0)} de {numero(total, 0)} horas com corte ENE")
+            st.metric("Horas com coincidência", f"{numero(n, 0)} h")
+            st.caption(f"{numero(100 * n / total)}% de {numero(total, 0)} horas com corte ENE")
             st.caption(
                 f"Corte ENE: {numero(concomitantes[CORTE].sum())} MWh  \n"
                 f"Acima da inflexibilidade: {numero(concomitantes[MERITO].sum())} MWh"
@@ -457,42 +455,19 @@ def exibir_linha_tempo_ene(base, selecionar, fontes):
                         config={"displayModeBar": False})
 
 
-def comparacao(horario, inicio, fim, snapshot, selecionar, fontes):
-    if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
-        st.info("Selecione um período a partir de abril/2024 para comparar com solar.")
+def detalhar_coincidencia(cruzado, esperado, faltantes, fontes):
+    if cruzado.empty:
         return
-    with st.spinner("Cruzando as horas do ONS e dos Parquets de curtailment…"):
-        cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
-    esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
-    exibir_coincidencia_subsistemas(cruzado, esperado, faltantes)
-    base = cruzado[cruzado[SUBSISTEMA].eq(selecionar)]
-    if faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado):
-        st.info("Não há cobertura completa para esta combinação de período, fonte e subsistema.")
-        return
-    if base[MERITO].isna().any():
-        st.info("Não há cobertura completa de geração por mérito acima da inflexibilidade "
-                "neste recorte. Valores ausentes não são tratados como zero.")
+    selecionar = st.selectbox(
+        "Subsistema do detalhamento ENE", SUBSISTEMAS, index=1,
+        key="term_compara_sistema", format_func=REGIAO.get,
+    )
+    base = cruzado.loc[cruzado[SUBSISTEMA].eq(selecionar)]
+    if (faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado)
+            or base[MERITO].isna().any()):
+        st.info("Não há cobertura completa para detalhar esta combinação de período, fonte e subsistema.")
         return
     exibir_linha_tempo_ene(base, selecionar, fontes)
-    n = len(base)
-    st.caption(f"Horas em comum de {base[INSTANTE].min():%d/%m/%Y %H:%M} a "
-               f"{base[INSTANTE].max():%d/%m/%Y %H:%M}.")
-    com_corte = base[CORTE].gt(0)
-    coincide = com_corte & base[FOM].gt(0)
-    kpis = st.columns(3)
-    esperadas = int(((fim + 1).start_time - inicio.start_time) / pd.Timedelta(hours=1))
-    kpis[0].metric("Horas comparáveis", f"{numero(n, 0)} / {numero(esperadas, 0)}")
-    kpis[1].metric("Horas com corte ENE", numero(int(com_corte.sum()), 0))
-    horas_fom_com_corte = int((com_corte & base[FOM].notna()).sum())
-    kpis[2].metric("Corte ENE com despacho fora do mérito",
-                   (f"{numero(int(coincide.sum()), 0)} / {numero(horas_fom_com_corte, 0)} h"
-                    if horas_fom_com_corte and horas_fom_com_corte == int(com_corte.sum())
-                    else "Sem cobertura completa"))
-    if horas_fom_com_corte:
-        st.caption("O denominador considera somente as horas com corte ENE nas quais o ONS "
-                   "publicou o campo de despacho fora do mérito.")
-    st.caption("A sobreposição é temporal. Não indica que a térmica causou o corte nem que sua "
-               "geração poderia ser substituída; despacho fora do mérito não é estimativa de redução disponível.")
     colunas = [MERITO, CORTE]
     perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
               .reindex(range(24)).rename_axis("Hora").reset_index())
@@ -574,13 +549,16 @@ def renderizar_pagina_termicas(competencias, snapshot):
     st.html('<div class="cabecalho-cp45"><h1>Térmicas</h1></div>')
 
     with st.container(key="pagina_termicas"):
-        visao = st.segmented_control("Visão", ["Panorama térmico", "Curtailment × térmicas"],
-                                     default="Panorama térmico", required=True, key="term_visao")
-        selecionar, fontes = filtros_comparacao() if visao != "Panorama térmico" else (None, None)
         if not competencias or "term_resultado" not in st.session_state:
             return
         inicio, fim, horario, usinas, _ = st.session_state["term_resultado"]
-        if visao == "Panorama térmico":
-            panorama(horario, usinas, inicio, fim)
-        else:
-            comparacao(horario, inicio, fim, snapshot, selecionar, fontes)
+        fontes = selecionar_fonte_ene()
+        if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
+            st.info("A comparação com solar começa em abril/2024. "
+                    "Os gráficos de despacho térmico mantêm o período selecionado.")
+        with st.spinner("Cruzando os dados horários do ONS para os KPIs de coincidência…"):
+            cruzado, faltantes = preparar_comparacao(horario, inicio, fim, fontes, snapshot)
+        esperado = pd.date_range(inicio.start_time, (fim + 1).start_time, freq="h", inclusive="left")
+        exibir_coincidencia_subsistemas(cruzado, esperado, faltantes)
+        panorama(horario, usinas, inicio, fim)
+        detalhar_coincidencia(cruzado, esperado, faltantes, fontes)
