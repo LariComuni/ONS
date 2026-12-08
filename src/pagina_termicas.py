@@ -417,15 +417,29 @@ def exibir_perfil_horario_ene(cruzado, esperado, faltantes):
     with st.container(border=True, key="card_perfil_ene_termicas"):
         titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
         titulo.html('<div class="titulo-card-grafico">Perfil horário</div>')
+        completas = {}
+        if not faltantes and len(esperado):
+            for sistema in SUBSISTEMAS:
+                base_sistema = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
+                horas = pd.DatetimeIndex(base_sistema[INSTANTE]).sort_values()
+                if horas.equals(esperado) and base_sistema[[MERITO, CORTE]].notna().all().all():
+                    completas[sistema] = base_sistema
+
+        if not completas:
+            st.info("Nenhum subsistema tem cobertura completa para o período e a fonte aplicados.")
+            return
+
+        opcoes = list(completas)
+        chave = "term_compara_sistema"
+        anterior = st.session_state.get(chave)
+        if anterior not in completas:
+            st.session_state.pop(chave, None)
+            anterior = "NE" if "NE" in completas else opcoes[0]
         selecionar = filtro.selectbox(
-            "Subsistema", SUBSISTEMAS, index=1, key="term_compara_sistema",
+            "Subsistema", opcoes, index=opcoes.index(anterior), key=chave,
             format_func=REGIAO.get, label_visibility="collapsed",
         )
-        base = cruzado.loc[cruzado[SUBSISTEMA].eq(selecionar)]
-        if (faltantes or not pd.DatetimeIndex(base[INSTANTE]).sort_values().equals(esperado)
-                or base[MERITO].isna().any()):
-            st.info("Não há cobertura completa para esta combinação de período, fonte e subsistema.")
-            return
+        base = completas[selecionar]
         colunas = [MERITO, CORTE]
         perfil = (base.assign(Hora=base[INSTANTE].dt.hour).groupby("Hora")[colunas].mean()
                   .reindex(range(24)).rename_axis("Hora").reset_index())
