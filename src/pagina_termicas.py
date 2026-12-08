@@ -281,27 +281,34 @@ def figura_heatmap_despacho(medias):
 
 def painel_despacho(horario, inicio, fim):
     totais, medias = preparar_visao_despacho(horario, inicio, fim)
-    col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
-    with col_evolucao, st.container(border=True, key="card_mensal_termicas"):
-        titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
-        titulo.html('<div class="titulo-card-grafico">Evolução mensal do despacho térmico</div>')
-        selecionar = filtro.selectbox("Subsistema", ["SIN", *CORES_SUBSISTEMAS],
-                                      key="term_panorama_sistema", label_visibility="collapsed",
-                                      format_func=lambda s: "Todos (SIN)" if s == "SIN" else s)
-        st.plotly_chart(figura_mensal_despacho(horario, inicio, fim, selecionar),
-                        width="stretch", config=CONFIG_GRAFICOS, key="term_mensal_grafico")
-    with col_mapa, st.container(border=True, key="card_mapa_termicas"):
-        st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
+    with st.container(key="linha_despacho_termicas"):
         st.html("""
             <style>
-            .st-key-card_mapa_termicas { container-type: inline-size; }
-            .st-key-card_mapa_termicas .st-key-term_mapa_grafico {
-                height: clamp(218px, 83cqw, 560px) !important;
+            .st-key-linha_despacho_termicas { container-type: inline-size; }
+            .st-key-linha_despacho_termicas :is(.st-key-card_mensal_termicas, .st-key-card_mapa_termicas) {
+                height: clamp(384px, calc(27.67cqw + 50px), 530px);
+                box-sizing: border-box;
+            }
+            .st-key-linha_despacho_termicas :is(.st-key-term_mensal_grafico, .st-key-term_mapa_grafico) {
+                flex: 1 1 0px;
+                min-height: 0;
             }
             </style>
         """)
-        st.plotly_chart(figura_mapa_despacho(totais), width="stretch", height="stretch",
-                        config=CONFIG_GRAFICOS, key="term_mapa_grafico")
+        col_evolucao, col_mapa = st.columns([2, 1], gap="medium")
+        with col_evolucao, st.container(border=True, key="card_mensal_termicas"):
+            titulo, filtro = st.columns([2.8, 1.2], vertical_alignment="center")
+            titulo.html('<div class="titulo-card-grafico">Evolução mensal do despacho térmico</div>')
+            selecionar = filtro.selectbox("Subsistema", ["SIN", *CORES_SUBSISTEMAS],
+                                          key="term_panorama_sistema", label_visibility="collapsed",
+                                          format_func=lambda s: "Todos (SIN)" if s == "SIN" else s)
+            st.plotly_chart(figura_mensal_despacho(horario, inicio, fim, selecionar),
+                            width="stretch", height="stretch", config=CONFIG_GRAFICOS,
+                            key="term_mensal_grafico")
+        with col_mapa, st.container(border=True, key="card_mapa_termicas"):
+            st.html('<div class="titulo-card-grafico">Despacho por subsistema</div>')
+            st.plotly_chart(figura_mapa_despacho(totais), width="stretch", height="stretch",
+                            config=CONFIG_GRAFICOS, key="term_mapa_grafico")
     with st.container(border=True, key="card_perfil_termicas"):
         st.html('<div class="titulo-card-grafico">Perfil horário do despacho por subsistema</div>')
         st.plotly_chart(figura_heatmap_despacho(medias), width="stretch",
