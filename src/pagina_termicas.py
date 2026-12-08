@@ -286,7 +286,8 @@ def painel_despacho(horario, inicio, fim):
             <style>
             .st-key-linha_despacho_termicas { container-type: inline-size; }
             .st-key-linha_despacho_termicas :is(.st-key-card_mensal_termicas, .st-key-card_mapa_termicas) {
-                height: clamp(384px, calc(27.67cqw + 50px), 530px);
+                height: clamp(384px, calc(27.67cqw + 50px), 530px) !important;
+                flex: 0 0 auto !important;
                 box-sizing: border-box;
             }
             .st-key-linha_despacho_termicas :is(.st-key-term_mensal_grafico, .st-key-term_mapa_grafico) {
