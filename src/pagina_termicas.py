@@ -341,12 +341,13 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
     return (pd.concat(partes, ignore_index=True) if partes else vazio), faltantes
 
 
-def selecionar_fonte_ene():
-    return st.selectbox(
-        "Fonte do curtailment nos KPIs", [("EOL", "UFV"), ("EOL",), ("UFV",)],
-        format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar",
-                               "EOL+UFV": "Eólica e solar"}["+".join(f)],
+def selecionar_fonte_ene(coluna):
+    return coluna.selectbox(
+        "Tipo de fonte", [("EOL", "UFV"), ("EOL",), ("UFV",)],
+        format_func=lambda f: {"EOL": "Eólica", "UFV": "Solar fotovoltaica",
+                               "EOL+UFV": "Eólica e solar fotovoltaica"}["+".join(f)],
         key="term_compara_fonte",
+        help="A fonte selecionada se aplica aos KPIs e ao detalhamento do corte ENE.",
     )
 
 
@@ -499,12 +500,15 @@ def renderizar_pagina_termicas(competencias, snapshot):
         nomes = ("Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro").split()
         fmt = lambda m: f"{m:02d} - {nomes[m - 1]}"
         with st.container(border=True, key="filtros_termicas"):
-            a, b, c, d, e = st.columns([0.8, 1.3, 0.8, 1.3, 1.0], vertical_alignment="bottom")
+            a, b, c, d, fonte, e = st.columns(
+                [0.8, 1.3, 0.8, 1.3, 1.9, 1.0], vertical_alignment="bottom",
+            )
             ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key="term_ano_i")
             mi = b.selectbox("Mês inicial", meses(ai), index=len(meses(ai))-1,
                              format_func=fmt, key="term_mes_i")
             af = c.selectbox("Ano final", anos, index=len(anos)-1, key="term_ano_f")
             mf = d.selectbox("Mês final", meses(af), index=len(meses(af))-1, format_func=fmt, key="term_mes_f")
+            fontes = selecionar_fonte_ene(fonte)
             aplicar = e.button("Aplicar", type="primary", width="stretch", key="term_aplicar")
             status = st.empty()
         if aplicar:
@@ -528,16 +532,16 @@ def renderizar_pagina_termicas(competencias, snapshot):
                 elif horario.empty:
                     status.info("Nenhuma hora térmica válida no período. Confira o snapshot no GitHub Actions.")
                 else:
-                    st.session_state["term_resultado"] = (inicio, fim, horario, usinas, registros)
+                    st.session_state["term_resultado"] = (inicio, fim, horario, usinas, registros, fontes)
 
         resultado = st.session_state.get("term_resultado")
         if resultado is not None:
-            if len(resultado) != 5 or any(
+            if len(resultado) != 6 or any(
                 mes not in competencias for mes in pd.period_range(resultado[0], resultado[1], freq="M")
             ):
                 st.session_state.pop("term_resultado", None)
             else:
-                inicio, fim, _, _, registros = resultado
+                inicio, fim, _, _, registros, _ = resultado
                 status.html(
                     '<div class="resumo-subsistemas-filtros">'
                     '<span class="resumo-subsistemas-indicador">●</span><span>'
@@ -551,8 +555,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
     with st.container(key="pagina_termicas"):
         if not competencias or "term_resultado" not in st.session_state:
             return
-        inicio, fim, horario, usinas, _ = st.session_state["term_resultado"]
-        fontes = selecionar_fonte_ene()
+        inicio, fim, horario, usinas, _, fontes = st.session_state["term_resultado"]
         if "UFV" in fontes and (inicio.year, inicio.month) < INICIO_COBERTURA_UFV:
             st.info("A comparação com solar começa em abril/2024. "
                     "Os gráficos de despacho térmico mantêm o período selecionado.")
