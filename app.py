@@ -26,6 +26,7 @@ from src.mapa import (
     criar_mapa_interativo,
 )
 from src.coleta_auxiliares import carregar_subestacoes
+from src.fator_capacidade_mapa import identidade_fator_capacidade
 from src.subestacoes_mapa import preparar_subestacoes_mapa
 from src.pipeline import preparar_dados_aplicacao
 from src.processamento_mensal_portfolio import carregar_portfolio_mensal, preparar_cp45_mensal
@@ -2778,7 +2779,8 @@ from src.pipeline_mapa_eficiente import preparar_dados_mapa
 def executar_mapa_aplicacao(ano_inicial, mes_inicial, ano_final, mes_final,
                             fontes, data_referencia, timeout):
     return _executar_mapa_snapshot(ano_inicial, mes_inicial, ano_final, mes_final,
-                                  fontes, data_referencia, timeout, identidade_snapshot())
+                                  fontes, data_referencia, timeout,
+                                  (identidade_snapshot(), identidade_fator_capacidade()))
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
@@ -8847,12 +8849,16 @@ with st.container(
         "Critérios de atualização",
         expanded=False,
     ):
+        if dados_pipeline is not None:
+            base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
+            mes_fcap = base_fcap.get("mes_fator_capacidade")
+            ano_fcap = base_fcap.get("ano_fator_capacidade")
+            if mes_fcap and ano_fcap:
+                st.caption(f"Fator de capacidade em uso: {mes_fcap:02d}/{ano_fcap}.")
         st.markdown(
-            f"""
-            - **Geração e curtailment:** período selecionado nos
-              filtros.
-            - **Fator de capacidade:** competência
-              {ultimo_mes_completo:02d}/{ultimo_ano_completo}.
+            """
+            - **Geração e curtailment:** período selecionado nos filtros.
+            - **Fator de capacidade:** último mês validado na rotina mensal.
             - **Subestações e linhas de transmissão:** cadastros
               mais recentes disponibilizados pelo ONS.
             """
