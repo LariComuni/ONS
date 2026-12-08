@@ -1829,6 +1829,21 @@ st.markdown(
             margin-bottom: 2rem;
         }
         
+        /* Contorno dos cards CP45, no padrão dos gráficos de Subsistemas. */
+        :is(.st-key-seletor_usina_cp45, .st-key-card_comparacao_cp45,
+            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45),
+        .st-key-informacoes_cp45 details {
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            box-shadow: 0 6px 18px rgba(15, 42, 70, 0.08);
+        }
+        :is(.st-key-seletor_usina_cp45, .st-key-card_comparacao_cp45,
+            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45)
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            border: 0;
+            box-shadow: none;
+        }
+
         /* botões de download*/
         .st-key-download_mensal,
         .st-key-download_heatmap,
