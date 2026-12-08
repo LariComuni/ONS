@@ -3059,6 +3059,23 @@ def adicionar_graficos_series_painel(
                 `;
             }
 
+            let identificacaoCapacidade = "";
+            if (tipo === "Usina") {
+                const capacidade = item.capacidade_instalada_mw;
+                const valor = Number.isFinite(capacidade)
+                    ? formatarNumero(capacidade, 3) + " MW"
+                    : "Não disponível";
+                const competencia = Number.isFinite(capacidade) && item.competencia_capacidade
+                    ? " · " + escaparHtml(item.competencia_capacidade)
+                    : "";
+                identificacaoCapacidade = `
+                    <p>
+                        <strong>Capacidade instalada:</strong> ${valor}<br>
+                        <small>Fonte: ONS · Fator de Capacidade${competencia}</small>
+                    </p>
+                `;
+            }
+
             const possuiDecomposicao = (
                 item.curt_by_code
                 && Object.keys(
@@ -3097,6 +3114,7 @@ def adicionar_graficos_series_painel(
                     </h3>
 
                     ${identificacaoPonto}
+                    ${identificacaoCapacidade}
                 </div>
 
                 <div class="painel-kpis">

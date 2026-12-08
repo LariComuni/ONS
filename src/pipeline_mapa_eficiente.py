@@ -65,6 +65,33 @@ def finalizar_perfis_mapa(stats, cadastro):
 
 
 
+
+def indexar_capacidade_instalada(fcap):
+    """Último valor válido por ativo do cadastro mensal, sem somar horas."""
+    campos = ["nom_usina_conjunto", "id_ons", "din_instante", "val_capacidadeinstalada"]
+    if not set(campos).issubset(fcap.columns):
+        return {}
+
+    base = fcap[campos].copy()
+    base["nome"] = base["nom_usina_conjunto"].astype("string").str.strip().str.casefold()
+    base["id"] = base["id_ons"].astype("string").str.strip().str.upper().replace({"": pd.NA, "-": pd.NA})
+    base["instante"] = pd.to_datetime(base["din_instante"], errors="coerce")
+    base["mw"] = pd.to_numeric(
+        base["val_capacidadeinstalada"].astype("string").str.strip().str.replace(",", ".", regex=False),
+        errors="coerce",
+    )
+    base = base[base["nome"].notna() & base["nome"].ne("")]
+    ids_por_nome = base.groupby("nome", observed=True)["id"].nunique()
+    # O Mapa já relaciona os cadastros por nome. Nomes ambíguos não recebem potência.
+    base = base[~base["nome"].isin(ids_por_nome[ids_por_nome.ne(1)].index)]
+    base = base[base["id"].notna() & base["instante"].notna()
+                & base["mw"].ge(0) & base["mw"].lt(float("inf"))]
+    ultimo = base.groupby("nome", observed=True)["instante"].transform("max")
+    ultimos = base[base["instante"].eq(ultimo)][["nome", "mw"]].drop_duplicates()
+    unicos = ultimos[~ultimos["nome"].duplicated(keep=False)]
+    return {nome: float(mw) for nome, mw in unicos.itertuples(index=False, name=None)}
+
+
 def preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,
                         fontes=None, data_referencia=None, timeout=120,
                         diretorio=None, bases_auxiliares=None):
@@ -89,6 +116,7 @@ def preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,
         raise ValueError('Não há dados disponíveis para o período e fontes selecionados.')
     metadata = pd.concat(metadata, ignore_index=True).drop_duplicates('nom_usina')
     fcap, subestacoes, linhas, rel_aux = bases_auxiliares if bases_auxiliares is not None else carregar_bases_auxiliares(data_referencia or date.today(), timeout)
+    capacidade_por_nome = indexar_capacidade_instalada(fcap)
     cadastro = reduzir_fator_capacidade(fcap)
     del fcap
     enriched_meta, _ = enriquecer_curtailment(metadata, cadastro)
@@ -99,6 +127,14 @@ def preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,
     indices = criar_indices_series_pontos(compact, georef, by_ponto, by_ponto_code)
     usina_map, ponto_map, rel_indices = criar_indices_series_coordenadas(
         usinas, pontos, by_usina, by_usina_code, indices[0], indices[2], indices[3], indices[4])
+    ano_fcap = rel_aux.get("ano_fator_capacidade")
+    mes_fcap = rel_aux.get("mes_fator_capacidade")
+    for itens in usina_map.values():
+        for item in itens:
+            nome = item["nome_usina"].strip().casefold()
+            item["capacidade_instalada_mw"] = capacidade_por_nome.get(nome)
+            if ano_fcap and mes_fcap:
+                item["competencia_capacidade"] = f"{mes_fcap:02d}/{ano_fcap}"
     return {'gdf_usinas': usinas, 'gdf_pontos': pontos,
             'gdf_linhas_desenhaveis': linhas_desenhaveis, 'gdf_busca': busca,
             'subestacoes_mapa': preparar_subestacoes_mapa(subestacoes),
