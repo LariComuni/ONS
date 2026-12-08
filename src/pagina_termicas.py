@@ -550,7 +550,7 @@ def exibir_premissas_termicas():
 | `val_curtailment` | Corte de geração renovável calculado pelo SINmulator a partir dos dados do ONS (MWmed por intervalo de 30 minutos). |
 | `cod_razaorestricao` | Motivo da restrição. Apenas `ENE` (energética) entra na comparação. |
 | `din_instante` e `id_subsistema` | Data/hora e subsistema usados para alinhar as duas bases. |
-| `id_ons` | Identificador do ativo renovável, usado para conferir os dois registros por hora. |
+| `id_ons` | Identificador do ativo renovável, usado para verificar se há um único registro das `:00` por hora. |
 | `cod_usinaplanejamento`, `ceg` e `nom_usina` | Identificação da usina térmica no ranking; usa-se o código de planejamento, com CEG ou nome como alternativa. |
 
 A variável `val_despfom` (despacho fora da ordem de mérito) não entra na comparação com ENE.
