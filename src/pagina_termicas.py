@@ -550,10 +550,9 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
             arquivo = None
         with botao:
             if st.button("Preparar Excel", key="term_preparar_detalhado"):
-                with st.spinner("Preparando a base horária..."):
-                    dados = preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas)
-                    arquivo = (chave, gerar_excel_despacho(dados))
-                    st.session_state["term_arquivo_horario"] = arquivo
+                dados = preparar_exportacao_horaria_termicas(horario, cortes, inicio, fim, fontes, sistemas)
+                arquivo = (chave, gerar_excel_despacho(dados))
+                st.session_state["term_arquivo_horario"] = arquivo
             if arquivo is not None:
                 with st.container(key="download_detalhado", width="content"):
                     st.download_button(
