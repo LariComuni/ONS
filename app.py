@@ -3234,7 +3234,7 @@ _PREMISSAS_POR_ABA = {
     ),
     "subsistemas": (
         """- **Energia:** soma dos intervalos de 30 minutos de eólica e/ou solar no período aplicado. Cada valor em MWmed é multiplicado por 0,5 h para obter MWh.
-- **Indicadores:** taxa de corte é o corte dividido pela geração esperada; participação é a parcela do corte total atribuída a cada subsistema.
+- **Indicadores:** taxa de corte é o curtailment dividido pela geração esperada; participação é a parcela do corte total atribuída a cada subsistema.
 - **Perfil horário:** soma das usinas por subsistema e meia hora, seguida pela média por hora do dia. Intervalos ausentes não são preenchidos; os tipos de corte usam os mesmos intervalos observados.""",
         (*_CAMPOS_RENOVAVEIS_PREMISSAS,
          ("din_instante, id_subsistema", "Agrupamento por período, hora e subsistema.")),
