@@ -87,7 +87,7 @@ def compactar_corte_ene(base):
         por_ativo.size().eq(1) & por_ativo["_valido"].all()
     )
     por_hora = energia.groupby(level=[0, 1], observed=True)
-    return (por_hora[CORTE].sum(min_count=1).loc[por_hora["_valido"].all()]
+    return (por_hora[CORTE].sum(min_count=1).where(por_hora["_valido"].all())
             .reset_index())
 
 
@@ -99,7 +99,7 @@ def ler_corte_mes(fonte, ano, mes, snapshot):
 
 
 def cruzar_horas(termicas, renovaveis):
-    """Só cruza horas em que a térmica e todas as fontes escolhidas têm dados."""
+    """Na grade de meses publicados, ausência de registro renovável vale zero."""
     chaves = [INSTANTE, SUBSISTEMA]
     base = termicas
     colunas = []
@@ -107,7 +107,10 @@ def cruzar_horas(termicas, renovaveis):
         coluna = f"_ene_{i}"
         colunas.append(coluna)
         base = base.merge(fonte.rename(columns={CORTE: coluna}), on=chaves,
-                          how="inner", validate="one_to_one")
+                          how="left", validate="one_to_one", indicator="_registro_renovavel")
+        # Preenche somente chaves ausentes; não mascara um registro inválido.
+        base[coluna] = base[coluna].where(base["_registro_renovavel"].eq("both"), 0.0)
+        base = base.drop(columns="_registro_renovavel")
     return base.assign(**{CORTE: base[colunas].sum(axis=1, min_count=len(colunas))}).drop(columns=colunas)
 
 
@@ -398,11 +401,12 @@ def preparar_comparacao(horario, inicio, fim, fontes, snapshot):
         if "UFV" in fontes and (mes.year, mes.month) < INICIO_COBERTURA_UFV:
             continue
         calor = horario[competencias.eq(mes)]
-        if calor.empty:
-            continue
         try:
             cortes = [ler_corte_mes(f, mes.year, mes.month, snapshot) for f in fontes]
-            partes.append(cruzar_horas(calor, cortes))
+            horas = pd.date_range(mes.start_time, (mes + 1).start_time, freq="h", inclusive="left")
+            grade = pd.MultiIndex.from_product([horas, ORDEM_MAPA], names=chaves).to_frame(index=False)
+            base = grade.merge(calor, on=chaves, how="left", validate="one_to_one")
+            partes.append(cruzar_horas(base, cortes))
         except (OSError, ValueError, KeyError):
             faltantes.append(mes)
     vazio = horario.iloc[:0].assign(**{CORTE: pd.Series(dtype="float64")})
@@ -447,6 +451,7 @@ def subsistemas_completos(cruzado, esperado):
         base = cruzado.loc[cruzado[SUBSISTEMA].eq(sistema)]
         horas = pd.DatetimeIndex(base[INSTANTE]).sort_values()
         if (len(esperado) and horas.equals(esperado)
+                and np.isfinite(base[GERACAO]).all()
                 and np.isfinite(base[CORTE]).all() and merito_valido(base).any()):
             completos[sistema] = base
     return completos
@@ -528,7 +533,7 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
                 <div class="subtitulo-exportacao-subsistemas">
                     {inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}.<br>
                     Uma linha por hora (Brasília) e subsistema. Corte ENE em MWmed, apenas no intervalo das :00.
-                    Coincidência em branco quando a hora não é avaliável.
+                    Sem registro renovável: corte zero. Coincidência em branco quando a hora não é avaliável.
                 </div>
             </div>
         """)
@@ -538,7 +543,7 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
             return
         sistemas = tuple(s for s in ORDEM_MAPA if s in selecionados)
 
-        chave = (inicio, fim, fontes, sistemas, "data-hora-mwmed-v3")
+        chave = (inicio, fim, fontes, sistemas, "data-hora-mwmed-v4")
         arquivo = st.session_state.get("term_arquivo_horario")
         if arquivo is not None and arquivo[0] != chave:
             st.session_state.pop("term_arquivo_horario", None)
@@ -578,9 +583,9 @@ def exibir_premissas_termicas():
 **Curtailment x Térmicas**
 
 - **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
-- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação.
+- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação. Em meses completos, se não houver registro renovável às `:00` no subsistema, o cálculo assume corte ENE zero. Registro inválido não vira zero.
 - **Coincidência:** há corte ENE positivo no registro das `:00` e geração térmica média positiva por mérito acima da inflexibilidade na hora correspondente. Um corte apenas às 9h30 não conta; um corte às 9h conta se o mérito térmico médio das 9h às 10h for positivo. Isso não identifica em qual meia-hora a térmica gerou. O percentual divide as horas coincidentes pelas horas válidas com corte ENE no registro das `:00`. Os volumes dos KPIs somam apenas as horas coincidentes.
-- **KPIs:** o subsistema precisa ter registros para todo o período nas duas bases. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
+- **KPIs:** os meses precisam estar completos nas duas bases e o subsistema precisa ter geração térmica verificada em todas as horas do período. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
 - Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
 
 **Variáveis utilizadas**
@@ -621,7 +626,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
     except (OSError, ValueError):
         st.warning("Não foi possível ler a base térmica publicada.")
         return
-    identidade = (snapshot_termico, snapshot)
+    identidade = (snapshot_termico, snapshot, "ene-sem-registro-zero-v1")
     if st.session_state.get("_snapshot_termicas") != identidade:
         st.session_state.pop("term_resultado", None)
         st.session_state["_snapshot_termicas"] = identidade
