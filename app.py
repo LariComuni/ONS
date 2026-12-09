@@ -41,6 +41,7 @@ from src.analise_subsistemas import (
     preparar_exportacao_subsistemas
 )
 from src.analise_ativos_elera import (
+    ATIVOS_ELERA,
     obter_opcoes_ativos_elera,
     calcular_kpis_ativos_elera,
     preparar_curtailment_mensal_ativos_elera,
@@ -6183,7 +6184,7 @@ def renderizar_pagina_ativos_elera(
         "Faísa": "≈ Faísa",
     }
     
-    ativos_disponiveis, recortes_disponiveis = obter_opcoes_ativos_elera(
+    ativos_disponiveis, _ = obter_opcoes_ativos_elera(
         df_curtailment_ativos_elera
     )
     # O Streamlit pode manter a escolha anterior quando as opções mudam.
@@ -6980,18 +6981,20 @@ def renderizar_pagina_ativos_elera(
                     <div class="subtitulo-exportacao-elera">
                         Curtailment por tipo, geração esperada e
                         corte percentual, separados por ativo,
-                        fonte e estado.
+                        fonte e estado. Usa o período aplicado e o recorte
+                        escolhido aqui, independentemente da fonte do painel.
                     </div>
                 </div>
                 """
             )
     
         with coluna_recorte_exportacao_elera:
-            if st.session_state.get("recorte_exportacao_elera") not in recortes_disponiveis:
-                st.session_state.pop("recorte_exportacao_elera", None)
             recorte_exportacao_elera = st.selectbox(
                 "Ativos",
-                options=recortes_disponiveis,
+                options=[
+                    "Portfólio inteiro", "Somente eólicas", "Somente solares",
+                    "Alex", "Janaúba", "Alto Sertão", "Renascença", "Pontal", "Seridó", "Faísa",
+                ],
                 index=0,
                 key="recorte_exportacao_elera",
             )
@@ -7009,21 +7012,45 @@ def renderizar_pagina_ativos_elera(
                 index=2,
                 key="granularidade_exportacao_elera",
             )
-        try:
-            base_exportacao_detalhada_elera = (
-                preparar_exportacao_detalhada_elera_aplicacao(
-                    df_curtailment=(df_curtailment_ativos_elera),
-                    recorte_selecionado=(recorte_exportacao_elera),
-                    granularidade=(granularidade_exportacao_elera),
-                )
-            )
-    
-        except (TypeError,ValueError,KeyError) as erro:
-            st.error("Não foi possível preparar a base detalhada para exportação.")
-            st.exception(erro)
-
+        fontes_por_recorte = {
+            "Portfólio inteiro": ("EOL", "UFV"),
+            "Somente eólicas": ("EOL",),
+            "Somente solares": ("UFV",),
+            **{
+                ativo["nome_exibicao"]: ("UFV" if ativo["fonte"] == "Solar" else "EOL",)
+                for ativo in ATIVOS_ELERA.values()
+            },
+        }
+        fontes_exportacao = fontes_por_recorte[recorte_exportacao_elera]
+        ano_i, mes_i = periodo_processado["ano_inicial"], periodo_processado["mes_inicial"]
+        ano_f, mes_f = periodo_processado["ano_final"], periodo_processado["mes_final"]
+        inicio, fim = (ano_i, mes_i), (ano_f, mes_f)
+        if "UFV" in fontes_exportacao and inicio < INICIO_COBERTURA_UFV:
+            st.caption("A base solar do ONS começa em abril/2024. Meses anteriores não são preenchidos com zero.")
+            if fim < INICIO_COBERTURA_UFV:
+                fontes_exportacao = tuple(fonte for fonte in fontes_exportacao if fonte != "UFV")
+        if not fontes_exportacao:
+            st.info("Não há registros solares para exportar no período aplicado.")
             return
-        
+
+        fontes_painel = set(periodo_processado["fontes"])
+        fontes_adicionais = tuple(fonte for fonte in fontes_exportacao if fonte not in fontes_painel)
+        try:
+            partes = [df_curtailment_ativos_elera] if fontes_painel.intersection(fontes_exportacao) else []
+            if fontes_adicionais:
+                partes.append(carregar_fontes_exportacao_elera(
+                    ano_i, mes_i, ano_f, mes_f, fontes_adicionais, snapshot_atual,
+                ))
+            base_exportacao = partes[0] if len(partes) == 1 else pd.concat(partes, ignore_index=True)
+            base_exportacao_detalhada_elera = preparar_exportacao_detalhada_elera_aplicacao(
+                df_curtailment=base_exportacao,
+                recorte_selecionado=recorte_exportacao_elera,
+                granularidade=granularidade_exportacao_elera,
+            )
+        except (FileNotFoundError, OSError, TypeError, ValueError, KeyError) as erro:
+            st.warning(f"Não foi possível preparar a exportação: {erro}")
+            return
+
         nomes_recortes_arquivo = {
             "Portfólio inteiro": "portfolio_inteiro",
             "Somente solares": "somente_solares",
@@ -7811,6 +7838,19 @@ def preparar_analise_individual_elera_aplicacao(
     ativo_selecionado,
 ):
     return preparar_analise_individual_ativo_elera(df=df_curtailment, ativo_selecionado=ativo_selecionado)
+
+@st.cache_data(show_spinner="Carregando dados para a exportação...", max_entries=2)
+def carregar_fontes_exportacao_elera(ano_i, mes_i, ano_f, mes_f, fontes, estado_snapshot):
+    """Carrega apenas fontes do Excel ausentes no painel, preservando o período aplicado."""
+    fim = pd.Period(year=ano_f, month=mes_f, freq="M")
+    inicio = pd.Period(year=ano_i, month=mes_i, freq="M")
+    for fonte in fontes:
+        primeiro = max(inicio, pd.Period("2024-04", freq="M")) if fonte == "UFV" else inicio
+        meses_disponiveis = cobertura_fonte_cache(fonte, estados_fonte(fonte))
+        if not set(pd.period_range(primeiro, fim, freq="M")).issubset(meses_disponiveis):
+            raise ValueError(f"Faltam meses completos de {fonte} para o período aplicado.")
+    return carregar_portfolio_mensal(ano_i, mes_i, ano_f, mes_f, fontes)
+
 
 @st.cache_data(show_spinner=False, max_entries=1)
 def preparar_exportacao_detalhada_elera_aplicacao(df_curtailment,recorte_selecionado,granularidade):
