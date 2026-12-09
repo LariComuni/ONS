@@ -16,7 +16,7 @@ from pathlib import Path
 import folium
 import geopandas as gpd
 import pandas as pd
-from branca.element import Element, JavascriptLink, MacroElement, Template
+from branca.element import Element, JavascriptLink
 from folium.plugins import MarkerCluster, Search
 
 from src.subestacoes_mapa import adicionar_subestacoes
@@ -410,7 +410,7 @@ def adicionar_camadas_usinas(
 
     grupo_usinas = folium.FeatureGroup(
         name="Usinas",
-        show=False,
+        show=True,
     )
 
     grupo_usinas.add_to(
@@ -666,7 +666,7 @@ def adicionar_camada_linhas(
             labels=True,
             sticky=False,
         ),
-        show=False,
+        show=True,
     )
 
     camada_linhas.add_to(
@@ -713,7 +713,7 @@ def adicionar_busca(
             labels=True,
             sticky=False,
         ),
-        show=False,
+        show=True,
         control=True,
     )
 
@@ -736,17 +736,6 @@ def adicionar_busca(
     controle_busca.add_to(
         mapa
     )
-
-    # O Leaflet Search adiciona a camada ao registrar o controle.
-    # Mantém os marcadores desmarcados de início, sem desativar a busca.
-    ocultar_indice = MacroElement()
-    ocultar_indice._template = Template(
-        "{% macro script(this, kwargs) %}"
-        "{{ this._parent.get_name() }}.removeLayer({{ this.indice.get_name() }});"
-        "{% endmacro %}"
-    )
-    ocultar_indice.indice = camada_busca
-    ocultar_indice.add_to(mapa)
 
     return (
         camada_busca,
