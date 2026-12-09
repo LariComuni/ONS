@@ -28,7 +28,7 @@ def test_corte_ene_preserva_registro_invalido_e_ignora_meia_hora():
     dados = pd.DataFrame([
         [hora, "NE", "A", "ENE", 40.0],
         [hora + meia, "NE", "A", "CNF", 10.0],
-        [hora, "NE", "B", "ENE", 20.0],
+        [hora, "NE", "B", "ENE", float("nan")],
         [hora + pd.Timedelta(hours=1), "NE", "A", "ENE", 40.0],
         [hora + pd.Timedelta(hours=1) + meia, "NE", "A", "CNF", 10.0],
     ], columns=[t.INSTANTE, t.SUBSISTEMA, "id_ons", "cod_razaorestricao", "val_curtailment"])
@@ -78,14 +78,14 @@ def test_mensal_termicas_empilha_todos_e_filtra_so_serie():
     horas = pd.date_range(mes.start_time, periods=744, freq="h")
     horario = pd.DataFrame([(h, sub, 100.0) for h in horas for sub in t.ORDEM_MAPA],
                            columns=[t.INSTANTE, t.SUBSISTEMA, t.GERACAO])
-    sin = t.figura_mensal_despacho(horario, mes, mes, "SIN")
+    sin = t.figura_mensal_despacho(t.preparar_despacho_mensal(horario, mes, mes, "SIN"))
     assert sin.layout.barmode == "stack"
     assert [serie.name for serie in sin.data] == ["N", "NE", "SE", "S"]
     assert sum(serie.y[0] for serie in sin.data) == pytest.approx(297.6)
-    ne = t.figura_mensal_despacho(horario, mes, mes, "NE")
+    ne = t.figura_mensal_despacho(t.preparar_despacho_mensal(horario, mes, mes, "NE"))
     assert len(ne.data) == 1 and ne.data[0].name == "NE"
     assert ne.data[0].y[0] == pytest.approx(74.4)
-    incompleto = t.figura_mensal_despacho(horario.iloc[1:], mes, mes, "N")
+    incompleto = t.figura_mensal_despacho(t.preparar_despacho_mensal(horario.iloc[1:], mes, mes, "N"))
     assert pd.isna(incompleto.data[0].y[0])
 
 
