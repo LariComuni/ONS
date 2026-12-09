@@ -297,7 +297,7 @@ st.markdown(
 
             margin-top: 14px;
             margin-right: auto;
-            margin-bottom: -72px;
+            margin-bottom: 0;
             margin-left: auto;
 
             padding: 0.55rem 0.75rem 0.7rem;
