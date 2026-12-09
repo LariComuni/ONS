@@ -409,107 +409,14 @@ st.markdown(
             border: 0;
         }
 
-        /* Regras das bases */
-
-        .st-key-informacoes_bases {
-            width: min(460px, calc(100vw - 2rem));
-        
-            margin-top: 0.75rem;
-            margin-right: auto;
-            margin-bottom: 1.25rem;
-            margin-left: 1rem;
-        }
-        
-        .st-key-informacoes_bases
-        details {
-            background-color: transparent;
-        
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 8px;
-        
-            box-shadow: none !important;
-        }
-        
-        .st-key-informacoes_bases
-        details[open] {
-            background-color: #f8fafc;
-        }
-        
-        .st-key-informacoes_bases
-        summary {
-            min-height: 38px;
-            padding: 0.35rem 0.65rem;
-        
-            color: #64748b;
-            font-size: 0.8rem;
-            font-weight: 500;
-        }
-        
-        .st-key-informacoes_bases
-        summary:hover {
-            color: #334155;
-            background-color: #f8fafc;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stExpanderDetails"] {
-            padding: 0.25rem 0.75rem 0.65rem;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] {
-            color: #64748b;
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] ul {
-            margin-top: 0.25rem;
-            margin-bottom: 0;
-            padding-left: 1.15rem;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] li {
-            margin-bottom: 0.28rem;
-        }
-        /* Premissas da CP45 */
-        .st-key-informacoes_cp45 {
+        /* Premissas e variáveis: mesmo formato compacto da aba Térmicas. */
+        .st-key-premissas_pagina {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 1rem;
-            margin-right: auto;
-            margin-bottom: 2rem;
-            margin-left: auto;
+            margin: 1rem auto 2rem;
         }
-        .st-key-informacoes_cp45 details {
-            width: 720px;
-        }
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] {
-            color: #64748b;
-        
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-        
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] ul {
-            margin-top: 0.25rem;
-            margin-bottom: 0;
-            padding-left: 1.15rem;
-        }
-        
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] li {
-            margin-bottom: 0.28rem;
-        }
-        
-        .st-key-informacoes_cp45
-        strong {
-            font-size: 0.78rem;
-            font-weight: 600;
+
+        .st-key-premissas_pagina [data-testid="stMarkdownContainer"] :is(p, li, th, td, code) {
+            font-size: 0.8125rem;
         }
 
         /* Filtros da página Subsistemas */
@@ -1820,19 +1727,9 @@ st.markdown(
             margin-left: auto;
             margin-bottom: 1rem;
         }
-        /* Premissas CP45 */
-        .st-key-card_premissas_cp45 {
-            width: min(1500px, calc(100vw - 3rem));
-        
-            margin-right: auto;
-            margin-left: auto;
-            margin-bottom: 2rem;
-        }
-        
         /* Contorno dos cards CP45, no padrão dos gráficos de Subsistemas. */
         :is(.st-key-seletor_usina_cp45, .st-key-card_comparacao_cp45,
-            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45),
-        .st-key-informacoes_cp45 details {
+            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45) {
             border: 1px solid #e2e8f0;
             border-radius: 13px;
             box-shadow: 0 6px 18px rgba(15, 42, 70, 0.08);
@@ -3315,6 +3212,70 @@ def renderizar_filtros_cp45(
         status_cp45
     )
     
+# Premissas exibidas após o conteúdo da aba, inclusive antes de aplicar filtros.
+_CAMPOS_RENOVAVEIS_PREMISSAS = (
+    ("val_geracao, val_geracaolimitada, val_disponibilidade, val_geracaoreferencia",
+     "Insumos do cálculo de corte e geração esperada pelo SINmulator."),
+    ("cod_razaorestricao", "Motivo da restrição: ENE, REL ou CNF."),
+)
+
+_PREMISSAS_POR_ABA = {
+    "mapa": (
+        """- **Perfil horário:** média das meias horas observadas em cada hora do dia, no período e na fonte aplicados. O ponto de conexão reúne os perfis das usinas a ele vinculadas.
+- **Geração esperada:** geração verificada mais o corte calculado pelo SINmulator.
+- **Rede e capacidade:** a potência instalada usa o último mês completo validado do Fator de Capacidade. Subestações e linhas usam os cadastros do ONS.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, nom_usina", "Horário e identificação da usina na base de restrição."),
+         ("id_ons, val_capacidadeinstalada", "Identificação e potência instalada no Fator de Capacidade."),
+         ("nom_subestacao, nom_agente_principal, val_niveltensao, val_latitude, val_longitude",
+          "Nome, agente, tensão e localização no cadastro de subestações."),
+         ("nom_linhadetransmissao, nom_subestacao_de, nom_subestacao_para",
+          "Identificação e extremidades das linhas de transmissão.")),
+    ),
+    "subsistemas": (
+        """- **Energia:** soma dos intervalos de 30 minutos de eólica e/ou solar no período aplicado. Cada valor em MWmed é multiplicado por 0,5 h para obter MWh.
+- **Indicadores:** taxa de corte é o corte dividido pela geração esperada; participação é a parcela do corte total atribuída a cada subsistema.
+- **Perfil horário:** soma das usinas por subsistema e meia hora, seguida pela média por hora do dia. Intervalos ausentes não são preenchidos; os tipos de corte usam os mesmos intervalos observados.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, id_subsistema", "Agrupamento por período, hora e subsistema.")),
+    ),
+    "ativos_elera": (
+        """- **Portfólio:** entram apenas os ativos cadastrados no SINmulator, conforme a fonte e o período aplicados.
+- **Participação da Elera:** corte e geração esperada são ponderados pela participação cadastrada: 59,92% em Faísa e 100% nos demais ativos cadastrados.
+- **Energia e composição:** cada meia hora em MWmed é convertida em MWh com o fator 0,5 h. A composição dos cortes do ativo separa ENE, REL e CNF.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, nom_usina", "Identificação dos ativos e agrupamento temporal.")),
+    ),
+    "cp45": (
+        """- **Atual:** corte ENE calculado a partir dos registros do ONS. As duas meias horas renováveis são convertidas em MWh e somadas por hora.
+- **Cenários:** 1 e 2 somam o corte ENE e a energia vertida turbinável (EVT). No 1, a geração hidráulica esperada inclui só os conjuntos com EVT na hora; no 2, todos os conjuntos da base hidráulica. O 3 rateia entre eólica e solar; o 4 rateia por fonte, sem EVT em ambos.
+- **Rateio:** a taxa horária é o corte dividido pela geração esperada do grupo. A usa a taxa nacional; B usa a taxa do subsistema quando os preços dos quatro submercados divergem e a nacional quando são iguais. As diferenças são cenário menos Atual.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, id_subsistema, nom_usina", "Hora, subsistema e ativo nas bases renováveis."),
+         ("din_instante, id_subsistema, val_geracao, val_energiavertidaturbinavel",
+          "Hora, subsistema, geração hidráulica e EVT na base do ONS."),
+         ("MES_REFERENCIA, DIA, HORA, SUBMERCADO, PLD_HORA",
+          "Campos do PLD horário da CCEE usados para identificar o descolamento.")),
+    ),
+}
+
+
+def exibir_premissas_pagina(pagina, *, competencia_fator=None):
+    premissas, campos = _PREMISSAS_POR_ABA[pagina]
+    titulo_campos = "Campos originais do ONS e da CCEE" if pagina == "cp45" else "Campos originais do ONS utilizados"
+    linhas = "\n".join(
+        f"| {', '.join(f'`{campo}`' for campo in nomes.split(', '))} | {uso} |"
+        for nomes, uso in campos
+    )
+    with st.container(key="premissas_pagina"), st.expander("Premissas e variáveis da análise"):
+        if competencia_fator:
+            st.caption(f"Fator de capacidade em uso: {competencia_fator}.")
+        st.markdown(
+            f"{premissas}\n\n**{titulo_campos}**\n\n"
+            f"| Campos | Uso |\n| --- | --- |\n{linhas}"
+        )
+
+
 def renderizar_pagina_subsistemas(
     hoje,
     ultimo_ano_completo,
@@ -7762,29 +7723,6 @@ def renderizar_pagina_cp45(
                             on_click="ignore", key="cp45_baixar_excel",
                         )
 
-    # ====================================================
-    # CARD PREMISSAS
-    # ====================================================
-    with st.container(key="informacoes_cp45"):
-        with st.expander("Premissas da análise",expanded=False):
-            st.write(
-                """
-            • Atual: Curtailment observado pelo ONS.
-            
-            • Cenário 1: EVT nos conjuntos vertendo.
-            
-            • Cenário 2: EVT no parque hidráulico completo.
-            
-            • Cenário 3: Rateio apenas entre EOL e UFV.
-            
-            • Cenário 4: Rateio por fonte.
-            
-            • Rateio Nacional: Rateio proporcional considerando todo o SIN.
-            
-            • Rateio condicionado ao PLD: Rateio ajustado pelo descolamento de PLD entre submercados.
-            """
-            )
-
 @st.cache_data(show_spinner=False)
 def calcular_kpis_subsistemas_aplicacao(
     df_curtailment,
@@ -8398,6 +8336,7 @@ if pagina_ativa == "subsistemas":
         ultimo_mes_completo=(ultimo_mes_completo),
     )
 
+    exibir_premissas_pagina("subsistemas")
     st.stop()
 # ============================================================
 # CONTEÚDO DA ABA ATIVOS ELERA
@@ -8409,6 +8348,7 @@ if pagina_ativa == "ativos_elera":
         ultimo_mes_completo=(ultimo_mes_completo)
     )
 
+    exibir_premissas_pagina("ativos_elera")
     st.stop()
 # ============================================================
 # CONTEÚDO DA ABA CP45
@@ -8420,6 +8360,7 @@ if pagina_ativa == "cp45":
         ultimo_mes_completo=ultimo_mes_completo,
     )
 
+    exibir_premissas_pagina("cp45")
     st.stop()
 # ============================================================
 # CONTEÚDO DA ABA TÉRMICAS
@@ -8854,27 +8795,14 @@ with st.container(
     )
 
 # ============================================================
-# REGRAS DAS BASES
+# PREMISSAS DO MAPA
 # ============================================================
+competencia_fator_mapa = None
+if dados_pipeline is not None:
+    base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
+    mes_fcap = base_fcap.get("mes_fator_capacidade")
+    ano_fcap = base_fcap.get("ano_fator_capacidade")
+    if mes_fcap and ano_fcap:
+        competencia_fator_mapa = f"{mes_fcap:02d}/{ano_fcap}"
 
-with st.container(
-    key="informacoes_bases",
-):
-    with st.expander(
-        "Critérios de atualização",
-        expanded=False,
-    ):
-        if dados_pipeline is not None:
-            base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
-            mes_fcap = base_fcap.get("mes_fator_capacidade")
-            ano_fcap = base_fcap.get("ano_fator_capacidade")
-            if mes_fcap and ano_fcap:
-                st.caption(f"Fator de capacidade em uso: {mes_fcap:02d}/{ano_fcap}.")
-        st.markdown(
-            """
-            - **Geração e curtailment:** período selecionado nos filtros.
-            - **Fator de capacidade:** último mês validado na rotina mensal.
-            - **Subestações e linhas de transmissão:** cadastros
-              mais recentes disponibilizados pelo ONS.
-            """
-        )
+exibir_premissas_pagina("mapa", competencia_fator=competencia_fator_mapa)
