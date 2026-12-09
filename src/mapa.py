@@ -681,7 +681,7 @@ def adicionar_busca(
     gdf_busca,
 ):
     """
-    Adiciona um índice GeoJSON invisível e uma barra
+    Adiciona a camada opcional de marcadores e a barra
     de busca para usinas e pontos.
     """
 
@@ -714,7 +714,7 @@ def adicionar_busca(
             sticky=False,
         ),
         show=False,
-        control=False,
+        control=True,
     )
 
     camada_busca.add_to(
@@ -738,7 +738,7 @@ def adicionar_busca(
     )
 
     # O Leaflet Search adiciona a camada ao registrar o controle.
-    # O índice pode ser pesquisado sem aparecer como camada do mapa.
+    # Mantém os marcadores desmarcados de início, sem desativar a busca.
     ocultar_indice = MacroElement()
     ocultar_indice._template = Template(
         "{% macro script(this, kwargs) %}"
