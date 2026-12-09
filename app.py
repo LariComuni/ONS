@@ -3240,8 +3240,8 @@ _PREMISSAS_POR_ABA = {
          ("din_instante, id_subsistema", "Agrupamento por período, hora e subsistema.")),
     ),
     "ativos_elera": (
-        """- **Portfólio:** entram apenas os ativos cadastrados no SINmulator, conforme a fonte e o período aplicados.
-- **Participação da Elera:** corte e geração esperada são ponderados pela participação cadastrada: 59,92% em Faísa e 100% nos demais ativos cadastrados.
+        """- **Portfólio:** Janaúba, Alex, Alto Sertão, Renascença, Pontal, Seridó e Faísa, conforme a fonte e o período aplicados.
+- **Participação da Elera:** corte e geração esperada são ponderados pela participação cadastrada: 59,92% em Faísa e 100% nos demais.
 - **Energia e composição:** cada meia hora em MWmed é convertida em MWh com o fator 0,5 h. A composição dos cortes do ativo separa ENE, REL e CNF.""",
         (*_CAMPOS_RENOVAVEIS_PREMISSAS,
          ("din_instante, nom_usina", "Identificação dos ativos e agrupamento temporal.")),
