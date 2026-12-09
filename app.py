@@ -593,6 +593,10 @@ st.markdown(
         .st-key-filtros_subsistemas
         div[data-testid="stSpinner"] p {
             color: #475569;
+        }
+
+        :is(.st-key-filtros_subsistemas, .st-key-filtros_cp45)
+        div[data-testid="stSpinner"] p {
             font-size: 0.82rem;
         }
 
