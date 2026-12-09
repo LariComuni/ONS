@@ -643,51 +643,23 @@ st.markdown(
             font-size: 0.55rem;
         }
         
-        /* Cabeçalho subsistemas */
-        .cabecalho-subsistemas {
-            width: min(1180px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 1rem;
-            margin-left: auto;
-        }
-        
-        .cabecalho-subsistemas h1 {
-            margin: 0 0 0.35rem;
-        
-            color: #0f2948;
-            font-size: 1.65rem;
-            font-weight: 700;
-        }
-        
-        /* Cabeçalho ativos elera */
-        .cabecalho-ativos-elera {
+        /* Títulos das páginas: mesma referência visual de Ativos Elera. */
+        :is(.cabecalho-subsistemas, .cabecalho-ativos-elera, .cabecalho-cp45) {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 0.85rem;
-            margin-left: auto;
+            margin: 0.35rem auto 0.85rem;
         }
-        
-        .cabecalho-ativos-elera h1 {
+
+        :is(.cabecalho-subsistemas, .cabecalho-ativos-elera, .cabecalho-cp45) h1 {
             margin: 0 0 0.25rem;
-        
+            padding: 0;
+            font-family: inherit;
             color: #0f2948;
             font-size: 1.65rem;
             font-weight: 700;
             line-height: 1.2;
+            text-align: left;
         }
-        /* Cabeçalho CP45 */
-        .cabecalho-cp45 {
-            width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 0.85rem;
-            margin-left: auto;
-        }
+
         /* Seletor de usina CP45*/
         .st-key-seletor_usina_cp45 {
             width: min(1500px, calc(100vw - 3rem));
@@ -1120,7 +1092,8 @@ st.markdown(
             padding: 0;
         }
         
-        .titulo-card-grafico {
+        .titulo-card-grafico,
+        .st-key-pagina_termicas .st-key-card_ranking_termicas [data-testid="stHeading"] h3 {
             display: flex;
             align-items: center;
         
@@ -1198,22 +1171,26 @@ st.markdown(
             line-height: 1;
             white-space: nowrap;
         }
-        /*Análise individual dos ativos Elera*/
+        /* Subtítulos de seção: mesma hierarquia de Análise por ativo. */
         
         .titulo-secao-elera {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0;
-            margin-right: auto;
-            margin-bottom: 0.65rem;
-            margin-left: auto;
-        
+            margin-inline: auto;
+        }
+
+        .titulo-secao-elera,
+        .st-key-pagina_termicas [data-testid="stHeading"] h3:not(.st-key-card_ranking_termicas *) {
+            margin-block: 0 0.65rem;
+            padding: 0;
             color: #0f2948;
+            font-family: inherit;
             font-size: 1.15rem;
             font-weight: 700;
             line-height: 1.2;
+            letter-spacing: normal;
+            text-align: left;
         }
-        
+
         .st-key-seletor_ativo_elera,
         .st-key-analise_individual_elera {
             width: min(1500px, calc(100vw - 3rem));
@@ -2387,7 +2364,8 @@ st.markdown(
 
             .titulo-secao-elera,
             .st-key-seletor_ativo_elera,
-            .st-key-analise_individual_elera {
+            .st-key-analise_individual_elera,
+            .st-key-pagina_termicas {
                 width: calc(100vw - 1rem);
             }
             
