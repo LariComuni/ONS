@@ -1777,6 +1777,7 @@ pandas.DataFrame
         errors="coerce",
     )
 
+    # Na exportação, curtailment ausente em um registro existente vale zero.
     df_elera[
         "val_curtailment_elera"
     ] = pd.to_numeric(
@@ -1784,7 +1785,7 @@ pandas.DataFrame
             "val_curtailment_elera"
         ],
         errors="coerce",
-    )
+    ).fillna(0.0)
 
     df_elera[
         "val_geracao_esperada_elera"
@@ -1812,7 +1813,6 @@ pandas.DataFrame
             "din_instante",
             "ativo_elera",
             "fonte_elera",
-            "val_curtailment_elera",
             "val_geracao_esperada_elera",
         ]
     ).copy()
