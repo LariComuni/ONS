@@ -7176,8 +7176,6 @@ def renderizar_pagina_cp45(
                 "processar_cp45"
             ] = False
 
-            status_cp45.empty()
-
         except DadosEVTIndisponiveis as erro:
             st.session_state["processar_cp45"] = False
             st.error(str(erro))
@@ -7222,6 +7220,17 @@ def renderizar_pagina_cp45(
             "Nenhuma usina encontrada para o período selecionado."
         )
         return
+
+    inicio_cp45 = formatar_competencia(ano=filtros_cp45["ano_inicial"], mes=filtros_cp45["mes_inicial"])
+    fim_cp45 = formatar_competencia(ano=filtros_cp45["ano_final"], mes=filtros_cp45["mes_final"])
+    quantidade_cp45 = f"{len(df_ativos_cenarios_cp45):,}".replace(",", ".")
+    status_cp45.html(
+        '<div class="resumo-subsistemas-filtros">'
+        '<span class="resumo-subsistemas-indicador">●</span><span>'
+        f'Foram processados <strong>{quantidade_cp45} registros horários por ativo</strong> '
+        f'no período de <strong>{inicio_cp45}</strong> a <strong>{fim_cp45}</strong> '
+        'para a análise de cenários da CP45.</span></div>'
+    )
     # ========================================================
     # SELETOR DE ESCOPO
     # ========================================================
