@@ -5302,7 +5302,7 @@ def renderizar_pagina_subsistemas(
         border=True,
         key="card_exportacao_subsistemas",
     ):
-        (coluna_texto_exportacao,coluna_granularidade,coluna_download_detalhado) = st.columns([5,1.8,0.45],vertical_alignment="center")
+        (coluna_texto_exportacao,coluna_granularidade,coluna_download_detalhado) = st.columns([4.8, 1.8, 2.2], vertical_alignment="center")
     
         with coluna_texto_exportacao:
             st.html(
@@ -5335,6 +5335,10 @@ def renderizar_pagina_subsistemas(
     
         arquivo_exportacao_xlsx = None
         with coluna_download_detalhado:
+            botoes_exportacao = st.container(
+                horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small",
+            )
+        with botoes_exportacao:
             preparar_exportacao = st.button(
                 "Preparar Excel", key="preparar_exportacao_detalhada_subsistemas"
             )
@@ -5376,9 +5380,9 @@ def renderizar_pagina_subsistemas(
     
                 st.caption(str(erro_exportacao))
     
-        with coluna_download_detalhado:
+        with botoes_exportacao:
             with st.container(
-                key="download_detalhado",
+                key="download_detalhado", width="content",
             ):
                 if arquivo_exportacao_xlsx is not None:
                     nome_granularidade_arquivo = (granularidade_codigo.lower())
@@ -6918,7 +6922,7 @@ def renderizar_pagina_ativos_elera(
             coluna_recorte_exportacao_elera,
             coluna_granularidade_exportacao_elera,
             coluna_download_exportacao_elera,
-        ) = st.columns([2.7,1.2,1.2,0.35],gap="medium",vertical_alignment="center")
+        ) = st.columns([2.7, 1.2, 1.2, 1.8], gap="medium", vertical_alignment="center")
     
         with coluna_titulo_exportacao_elera:
             st.html(
@@ -6962,6 +6966,15 @@ def renderizar_pagina_ativos_elera(
                 index=2,
                 key="granularidade_exportacao_elera",
             )
+        with coluna_download_exportacao_elera:
+            botoes_exportacao_elera = st.container(
+                horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small",
+            )
+        with botoes_exportacao_elera:
+            preparar_exportacao_elera = st.button("Preparar Excel", key="elera_preparar_excel")
+        if not preparar_exportacao_elera:
+            return
+
         fontes_por_recorte = {
             "Portfólio inteiro": ("EOL", "UFV"),
             "Somente eólicas": ("EOL",),
@@ -6986,17 +6999,21 @@ def renderizar_pagina_ativos_elera(
         fontes_painel = set(periodo_processado["fontes"])
         fontes_adicionais = tuple(fonte for fonte in fontes_exportacao if fonte not in fontes_painel)
         try:
-            partes = [df_curtailment_ativos_elera] if fontes_painel.intersection(fontes_exportacao) else []
-            if fontes_adicionais:
-                partes.append(carregar_fontes_exportacao_elera(
-                    ano_i, mes_i, ano_f, mes_f, fontes_adicionais, snapshot_atual,
-                ))
-            base_exportacao = partes[0] if len(partes) == 1 else pd.concat(partes, ignore_index=True)
-            base_exportacao_detalhada_elera = preparar_exportacao_detalhada_elera_aplicacao(
-                df_curtailment=base_exportacao,
-                recorte_selecionado=recorte_exportacao_elera,
-                granularidade=granularidade_exportacao_elera,
-            )
+            with coluna_titulo_exportacao_elera, st.spinner("Preparando o Excel dos Ativos Elera..."):
+                partes = [df_curtailment_ativos_elera] if fontes_painel.intersection(fontes_exportacao) else []
+                if fontes_adicionais:
+                    partes.append(carregar_fontes_exportacao_elera(
+                        ano_i, mes_i, ano_f, mes_f, fontes_adicionais, snapshot_atual,
+                    ))
+                base_exportacao = partes[0] if len(partes) == 1 else pd.concat(partes, ignore_index=True)
+                base_exportacao_detalhada_elera = preparar_exportacao_detalhada_elera_aplicacao(
+                    df_curtailment=base_exportacao,
+                    recorte_selecionado=recorte_exportacao_elera,
+                    granularidade=granularidade_exportacao_elera,
+                )
+                arquivo_exportacao_detalhada_elera = gerar_excel_dataframe(
+                    df=base_exportacao_detalhada_elera, nome_planilha="Análise detalhada",
+                )
         except (FileNotFoundError, OSError, TypeError, ValueError, KeyError) as erro:
             st.warning(f"Não foi possível preparar a exportação: {erro}")
             return
@@ -7026,10 +7043,6 @@ def renderizar_pagina_ativos_elera(
         nome_granularidade_arquivo = (nomes_granularidades_arquivo[granularidade_exportacao_elera])
         periodo_inicial_exportacao = (f"{periodo_processado['ano_inicial']}-{periodo_processado['mes_inicial']:02d}")
         periodo_final_exportacao = (f"{periodo_processado['ano_final']}-{periodo_processado['mes_final']:02d}")
-        nome_planilha_exportacao = ("Análise detalhada")
-    
-        arquivo_exportacao_detalhada_elera = (
-            gerar_excel_dataframe(df=base_exportacao_detalhada_elera,nome_planilha=(nome_planilha_exportacao),))
         nome_arquivo_exportacao_elera = (
             "SINmulator_"
             "analise_detalhada_elera_"
@@ -7039,14 +7052,15 @@ def renderizar_pagina_ativos_elera(
             f"{periodo_final_exportacao}"
             ".xlsx"
         )
-        with coluna_download_exportacao_elera:
-            with st.container(key="download_detalhado_elera"):
+        with botoes_exportacao_elera:
+            with st.container(key="download_detalhado_elera", width="content"):
                 st.download_button(
                     label="Baixar",
                     data=(arquivo_exportacao_detalhada_elera),
                     file_name=(nome_arquivo_exportacao_elera),
                     mime=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
                     help=("Baixar a análise detalhada dos ativos selecionados"),
+                    on_click="ignore",
                     key=("botao_download_detalhado_elera_"
                         f"{nome_recorte_arquivo}_{nome_granularidade_arquivo}"),
                 )
