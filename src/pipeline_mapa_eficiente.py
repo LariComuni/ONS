@@ -22,12 +22,13 @@ CHAVES = ['nom_usina', 'hora', COLUNA_CODIGO_RESTRICAO]
 
 
 def reduzir_mes_mapa(df):
-    """Estatísticas suficientes; contagem distinta para cada métrica nula."""
+    """Agrega os registros observados, com curtailment ausente igual a zero."""
     slim = df[['nom_usina', 'din_instante', 'cod_razaorestricao', *METRICAS]].copy()
     slim['hora'] = pd.to_datetime(slim.pop('din_instante')).dt.hour
     slim[COLUNA_CODIGO_RESTRICAO] = slim.pop('cod_razaorestricao').astype('string').str.strip().fillna('SEM_CODIGO').replace('', 'SEM_CODIGO')
     for c in METRICAS:
         slim[c] = pd.to_numeric(slim[c], errors='coerce').astype('float64')
+    slim['val_curtailment'] = slim['val_curtailment'].fillna(0.0)
     agg = {f'{c}_soma': (c, 'sum') for c in METRICAS}
     agg.update({f'{c}_n': (c, 'count') for c in METRICAS})
     agg['n_registros'] = ('val_curtailment', 'size')
