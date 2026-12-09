@@ -532,8 +532,8 @@ def exibir_download_horario_termicas(horario, cortes, inicio, fim, fontes):
                 <div class="titulo-card-grafico">Exportação detalhada</div>
                 <div class="subtitulo-exportacao-subsistemas">
                     {inicio:%m/%Y} a {fim:%m/%Y} · {FONTES_CURTAILMENT_TERMICAS[fontes]}.<br>
-                    Uma linha por hora (Brasília) e subsistema. Corte ENE em MWmed, apenas no intervalo das :00.
-                    Sem registro renovável: corte zero. Coincidência em branco quando a hora não é avaliável.
+                    Uma linha por hora (Brasília) e subsistema. Corte ENE em MWmed.
+                    Coincidência em branco quando a hora não é avaliável.
                 </div>
             </div>
         """)
