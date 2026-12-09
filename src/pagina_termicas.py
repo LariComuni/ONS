@@ -575,32 +575,20 @@ def exibir_premissas_termicas():
         """)
         st.markdown(
             """
-**Panorama térmico**
+- **Cobertura:** entram apenas meses completos nas duas bases. Dentro deles, se não houver registro renovável às `:00` no subsistema, assume-se corte zero. Registros inválidos ficam fora da comparação.
+- **Coincidência:** corte ENE positivo na primeira meia hora e geração térmica por mérito acima da inflexibilidade positiva na hora inteira, no mesmo subsistema e horário de Brasília. O percentual usa as horas válidas com corte ENE. Coincidência não implica causalidade.
+- **Unidades:** no Excel, o corte é a potência média do intervalo (MWmed). Para obter MWh, multiplique por 0,5 h para o corte e por 1 h para a geração térmica.
 
-- A base do ONS *Geração Térmica por Motivo de Despacho* traz registros horários por usina. A evolução mensal e o mapa somam a geração verificada em GWh; o heatmap mostra a média em MW para cada hora do dia. O ranking das 10 usinas usa os registros válidos disponíveis por usina.
-- O filtro oferece apenas períodos completos e sem lacunas na base térmica e na base renovável escolhida (eólica ou solar). A cobertura solar do ONS começa em abril/2024.
+**Campos originais do ONS utilizados**
 
-**Curtailment x Térmicas**
-
-- **Janela de comparação:** mesma hora, no horário de Brasília, e mesmo subsistema (N, NE, SE/CO ou S). A geração térmica por mérito acima da inflexibilidade é dada em MW médios da hora inteira. O horário do registro não representa uma medição pontual às `:00` nem informa quanto se gerou em cada meia-hora.
-- **Corte renovável considerado:** entram apenas os registros de eólica ou solar com início às `:00`. Cada corte `ENE` é multiplicado por 0,5 hora para obter a energia desse intervalo em MWh. O registro das `:30` não entra na comparação. Em meses completos, se não houver registro renovável às `:00` no subsistema, o cálculo assume corte ENE zero. Registro inválido não vira zero.
-- **Coincidência:** há corte ENE positivo no registro das `:00` e geração térmica média positiva por mérito acima da inflexibilidade na hora correspondente. Um corte apenas às 9h30 não conta; um corte às 9h conta se o mérito térmico médio das 9h às 10h for positivo. Isso não identifica em qual meia-hora a térmica gerou. O percentual divide as horas coincidentes pelas horas válidas com corte ENE no registro das `:00`. Os volumes dos KPIs somam apenas as horas coincidentes.
-- **KPIs:** os meses precisam estar completos nas duas bases e o subsistema precisa ter geração térmica verificada em todas as horas do período. Uma hora com mérito nulo, negativo ou não finito é excluída do total de coincidências e do denominador, sem virar zero nem apagar o restante do período. Se nenhuma hora válida tiver corte ENE, o KPI mostra 0 h e o percentual não se aplica.
-- Coincidência não prova que a geração térmica causou o corte ou que poderia ter sido substituída.
-
-**Variáveis utilizadas**
-
-| Campo | Uso |
+| Campos | Uso |
 | --- | --- |
-| `val_verifgeracao` | Geração térmica verificada (MWmed), usada no panorama. |
-| `val_verifordemdemeritoacimadainflex` | Geração térmica verificada classificada por ordem de mérito, sem a parcela inflexível (MWmed), usada na comparação com ENE. |
-| `val_curtailment` | Corte de geração renovável calculado pelo SINmulator a partir dos dados do ONS (MWmed por intervalo de 30 minutos). |
-| `cod_razaorestricao` | Motivo da restrição. Apenas `ENE` (energética) entra na comparação. |
-| `din_instante` e `id_subsistema` | Data/hora e subsistema usados para alinhar as duas bases. |
-| `id_ons` | Identificador do ativo renovável, usado para verificar se há um único registro das `:00` por hora. |
-| `cod_usinaplanejamento`, `ceg` e `nom_usina` | Identificação da usina térmica no ranking; usa-se o código de planejamento, com CEG ou nome como alternativa. |
+| `val_verifgeracao` | Geração térmica verificada, usada no panorama. |
+| `val_verifordemdemeritoacimadainflex` | Geração térmica por ordem de mérito, sem a parcela inflexível. |
+| `val_geracao`, `val_geracaolimitada`, `val_disponibilidade`, `val_geracaoreferencia` | Dados usados pelo SINmulator para calcular o corte renovável. |
+| `cod_razaorestricao` | Identifica cortes por razão energética (ENE). |
+| `din_instante`, `id_subsistema` | Alinham os registros por data, hora e subsistema. |
 
-A variável `val_despfom` (despacho fora da ordem de mérito) não entra na comparação com ENE.
 """
         )
 
