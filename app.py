@@ -3255,6 +3255,15 @@ def exibir_premissas_pagina(pagina, *, competencia_fator=None):
         )
 
 
+def mensagem_carregamento_dados(periodo):
+    inicio = formatar_competencia(ano=periodo["ano_inicial"], mes=periodo["mes_inicial"])
+    fim = formatar_competencia(ano=periodo["ano_final"], mes=periodo["mes_final"])
+    return (
+        f"Coletando e processando os dados de {inicio} a {fim}. "
+        "A primeira execução pode levar alguns minutos."
+    )
+
+
 def renderizar_pagina_subsistemas(
     hoje,
     ultimo_ano_completo,
@@ -3319,34 +3328,7 @@ def renderizar_pagina_subsistemas(
         "processar_subsistemas",
         False,
     ):
-        competencia_inicial = (
-            formatar_competencia(
-                ano=filtros_subsistemas[
-                    "ano_inicial"
-                ],
-                mes=filtros_subsistemas[
-                    "mes_inicial"
-                ],
-            )
-        )
-
-        competencia_final = (
-            formatar_competencia(
-                ano=filtros_subsistemas[
-                    "ano_final"
-                ],
-                mes=filtros_subsistemas[
-                    "mes_final"
-                ],
-            )
-        )
-
-        mensagem_processamento = (
-            "Coletando e processando os dados de "
-            f"{competencia_inicial} a "
-            f"{competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
+        mensagem_processamento = mensagem_carregamento_dados(filtros_subsistemas)
 
         try:
             with status_subsistemas.container():
@@ -5479,21 +5461,7 @@ def renderizar_pagina_ativos_elera(
     #==========================================
     
     if st.session_state.get("processar_ativos_elera",False):
-        competencia_inicial = formatar_competencia(
-            ano=filtros_ativos_elera["ano_inicial"],
-            mes=filtros_ativos_elera["mes_inicial"],
-        )
-
-        competencia_final = formatar_competencia(
-            ano=filtros_ativos_elera["ano_final"],
-            mes=filtros_ativos_elera["mes_final"],
-        )
-
-        mensagem_processamento = (
-            "Coletando e processando os dados de "
-            f"{competencia_inicial} a {competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
+        mensagem_processamento = mensagem_carregamento_dados(filtros_ativos_elera)
 
         try:
             with status_ativos_elera.container():
@@ -7177,7 +7145,7 @@ def renderizar_pagina_cp45(
             with status_cp45.container():
 
                 with st.spinner(
-                    "Preparando análise CP45..."
+                    mensagem_carregamento_dados(filtros_cp45)
                 ):
 
                     # ------------------------------------
@@ -8598,30 +8566,8 @@ if (
     )
 ):
     try:
-        competencia_inicial = formatar_competencia(
-            ano=periodo_selecionado[
-                "ano_inicial"
-            ],
-            mes=periodo_selecionado[
-                "mes_inicial"
-            ],
-        )
-        
-        competencia_final = formatar_competencia(
-            ano=periodo_selecionado[
-                "ano_final"
-            ],
-            mes=periodo_selecionado[
-                "mes_final"
-            ],
-        )
+        mensagem_processamento = mensagem_carregamento_dados(periodo_selecionado)
 
-        mensagem_processamento = (
-            "Coletando e processando os dados do período "
-            f"{competencia_inicial} a {competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
-        
         with status_processamento.container():
             with st.spinner(
                 mensagem_processamento
