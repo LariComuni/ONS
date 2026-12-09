@@ -5559,6 +5559,25 @@ def renderizar_pagina_ativos_elera(
         return
 
     df_curtailment_ativos_elera = (dados_ativos_elera["df_curtailment"])
+
+    inicio_resumo = formatar_competencia(
+        ano=periodo_processado["ano_inicial"], mes=periodo_processado["mes_inicial"],
+    )
+    fim_resumo = formatar_competencia(
+        ano=periodo_processado["ano_final"], mes=periodo_processado["mes_final"],
+    )
+    rotulo_fonte = periodo_processado["rotulo_fonte"]
+    fonte_resumo = ROTULOS_FONTES_RESUMIDOS.get(rotulo_fonte, rotulo_fonte)
+    quantidade_registros = f"{len(df_curtailment_ativos_elera):,}".replace(",", ".")
+    resumo_ativos_elera.html(
+        '<div class="resumo-subsistemas-filtros">'
+        '<span class="resumo-subsistemas-indicador">●</span>'
+        '<span>'
+        f'Foram processados <strong>{quantidade_registros} registros</strong> '
+        f'no período de <strong>{inicio_resumo}</strong> a <strong>{fim_resumo}</strong>, '
+        f'para a fonte <strong>{fonte_resumo}</strong>.'
+        '</span></div>'
+    )
     
     #=====================================
     # CÁLCULO DOS KPIs
