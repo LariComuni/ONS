@@ -145,3 +145,34 @@ def test_old_out_of_scope_snapshot_not_silently_kept(tmp_path):
     (tmp_path/'manifest.json').write_text(json.dumps({'schema_version':1,'files':{'EOL/2023-01.parquet':{'competencia':'2023-01'}}}))
     with pytest.raises(ValueError, match='fora do escopo'):
         executar(tmp_path, [date(2026,10,1)], ['EOL'], date(2026,11,12), loader)
+
+
+@pytest.mark.parametrize("fonte", ["EOL", "UFV"])
+@pytest.mark.parametrize(
+    "geracao,limite,disponibilidade,referencia,motivo,ajustada,corte,esperada",
+    [
+        ("70,0", "80,0", "100,0", None, "ENE", 90, 20, 90),
+        (70, 80, None, 100, "ENE", None, 0, 70),
+        (96, 100, 120, None, "REL", 120, 24, 120),
+        (95, 100, 120, 110, "ENE", 110, 15, 110),
+        (79, 83, 95, 90, "ENE", 90, 11, 90),
+        (76, 81, 95, 90, "ENE", 85, 9, 85),
+        (194, 200, 220, 211, "ENE", 205, 11, 205),
+        (70, 80, 100, 110, None, None, 0, 70),
+        (110, 120, 100, 100, "ENE", 90, 0, 110),
+    ],
+)
+def test_regra_colab(fonte, geracao, limite, disponibilidade, referencia, motivo, ajustada, corte, esperada):
+    raw = dados().iloc[:1].copy()
+    raw["val_geracao"] = [geracao]
+    raw["val_geracaolimitada"] = [limite]
+    raw["val_disponibilidade"] = [disponibilidade]
+    raw["val_geracaoreferencia"] = [referencia]
+    raw["cod_razaorestricao"] = [motivo]
+    linha = tratar(raw, fonte, date(2026, 10, 1)).iloc[0]
+    if ajustada is None:
+        assert pd.isna(linha["val_geracaoreferenciafinal2"])
+    else:
+        assert linha["val_geracaoreferenciafinal2"] == ajustada
+    assert linha["val_curtailment"] == corte
+    assert linha["val_geracao_esperada"] == esperada

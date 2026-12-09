@@ -3,6 +3,8 @@ name: Atualizar bases EVT
 on:
   schedule:
     - cron: '43 9 * * 1' # Segunda-feira, 06:43 Brasília.
+    - cron: '23 19 1 * *' # Fechamento do mês anterior.
+    - cron: '23 19 2,3 * *' # Retenta só se a base seguir incompleta.
   workflow_dispatch:
     inputs:
       inicio:
@@ -42,10 +44,23 @@ jobs:
         env:
           MES_INICIAL: ${{ inputs.inicio }}
           MES_FINAL: ${{ inputs.fim }}
+          AGENDA: ${{ github.event.schedule }}
         shell: bash
         run: |
           set -euo pipefail
           args=(--meses-fechados 3 --incluir-atual)
+          case "$AGENDA" in
+            '23 19 1 * *'|'23 19 2,3 * *')
+              rodada=()
+              if [[ "$AGENDA" == '23 19 1 * *' ]]; then rodada=(--primeira); fi
+              mes="$(python scripts/planejar_fechamento_mensal.py --fontes EVT "${rodada[@]}")"
+              if [[ -z "$mes" ]]; then
+                echo "Sem mês pendente no escopo de 2024–2026."
+                exit 0
+              fi
+              args=(--inicio "$mes" --fim "$mes")
+              ;;
+          esac
           if [[ -n "$MES_INICIAL" || -n "$MES_FINAL" ]]; then
             args=(--inicio "$MES_INICIAL" --fim "$MES_FINAL")
           fi
@@ -60,4 +75,9 @@ jobs:
           git add data/evt
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "data: atualizar snapshot mensal EVT"
-          git push origin "HEAD:${TARGET_BRANCH}"
+          # Nunca usa force-push; conflito no mesmo arquivo deve falhar.
+          for tentativa in 1 2 3; do
+            if git push origin "HEAD:${TARGET_BRANCH}"; then exit 0; fi
+            [[ "$tentativa" != 3 ]] || exit 1
+            git pull --rebase origin "${TARGET_BRANCH}"
+          done
