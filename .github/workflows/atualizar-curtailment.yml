@@ -3,6 +3,8 @@ name: Atualizar bases de curtailment
 on:
   schedule:
     - cron: '17 9 * * 1' # Segunda-feira, 09:17 UTC (06:17 Brasília).
+    - cron: '17 18 1 * *' # Fechamento do mês anterior.
+    - cron: '17 18 2,3 * *' # Retenta só se a base seguir incompleta.
   workflow_dispatch:
     inputs:
       inicio:
@@ -52,10 +54,23 @@ jobs:
           MES_INICIAL: ${{ inputs.inicio }}
           MES_FINAL: ${{ inputs.fim }}
           FONTES: ${{ inputs.fontes }}
+          AGENDA: ${{ github.event.schedule }}
         shell: bash
         run: |
           set -euo pipefail
           args=(--meses-fechados 3 --incluir-atual)
+          case "$AGENDA" in
+            '17 18 1 * *'|'17 18 2,3 * *')
+              rodada=()
+              if [[ "$AGENDA" == '17 18 1 * *' ]]; then rodada=(--primeira); fi
+              mes="$(python scripts/planejar_fechamento_mensal.py --fontes EOL UFV "${rodada[@]}")"
+              if [[ -z "$mes" ]]; then
+                echo "Sem mês pendente no escopo de 2024–2026."
+                exit 0
+              fi
+              args=(--inicio "$mes" --fim "$mes")
+              ;;
+          esac
           if [[ -n "$MES_INICIAL" || -n "$MES_FINAL" ]]; then
             args=(--inicio "$MES_INICIAL" --fim "$MES_FINAL")
           fi
@@ -76,5 +91,9 @@ jobs:
             exit 0
           fi
           git commit -m "data: atualizar snapshot mensal de curtailment"
-          # Sem force-push: se o remoto avançar, falha com segurança e exige nova execução.
-          git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          # Nunca usa force-push; conflito no mesmo arquivo deve falhar.
+          for tentativa in 1 2 3; do
+            if git push origin "HEAD:${{ github.event.repository.default_branch }}"; then exit 0; fi
+            [[ "$tentativa" != 3 ]] || exit 1
+            git pull --rebase origin "${{ github.event.repository.default_branch }}"
+          done

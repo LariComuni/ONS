@@ -7,9 +7,11 @@ Regras das bases:
 - subestações: cadastro mais atual disponível;
 - linhas de transmissão: cadastro mais atual disponível.
 """
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from io import BytesIO
+import re
+import unicodedata
 
 import pandas as pd
 import plotly.express as px
@@ -23,8 +25,11 @@ from src.mapa import (
     criar_mapa_inicial,
     criar_mapa_interativo,
 )
-from src.pipeline import preparar_dados_aplicacao
+from src.coleta_auxiliares import carregar_subestacoes
 from src.fator_capacidade_mapa import identidade_fator_capacidade
+from src.subestacoes_mapa import preparar_subestacoes_mapa
+from src.pipeline import preparar_dados_aplicacao
+from src.processamento_mensal_portfolio import carregar_portfolio_mensal, preparar_cp45_mensal
 from src.analise_subsistemas import (
     calcular_kpis_curtailment,
     preparar_curtailment_mensal_subsistemas,
@@ -36,7 +41,8 @@ from src.analise_subsistemas import (
     preparar_exportacao_subsistemas
 )
 from src.analise_ativos_elera import (
-    ORDEM_ATIVOS_ELERA,
+    ATIVOS_ELERA,
+    obter_opcoes_ativos_elera,
     calcular_kpis_ativos_elera,
     preparar_curtailment_mensal_ativos_elera,
     preparar_geracao_esperada_mensal_ativos_elera,
@@ -45,25 +51,18 @@ from src.analise_ativos_elera import (
     preparar_analise_individual_ativo_elera,
     preparar_exportacao_detalhada_ativos_elera,
 )
-from src.coleta_evt import (
-    carregar_periodo_evt,
-)
+from src.periodo_evt_cp45 import DadosEVTIndisponiveis
+from src.leitura_evt_parquet import identidade_snapshot_evt
 from src.dados_pld import (
     carregar_bases_pld,
     preparar_pld_aberto,
-)
-from src.preparacao_cp45 import (
-    montar_base_fontes_cp45,
-    preparar_ativos_horarios_cp45,
-)
-from src.cenarios_cp45 import (
-    montar_base_cenarios_cp45,
 )
 from src.analise_cp45 import (
     obter_opcoes_filtros_cp45,
     preparar_analise_individual_cp45,
     preparar_analise_fonte_cp45,
 )
+from src.exportacao_cp45 import LIMITE_LINHAS_CP45, gerar_excel_grafico_cp45, gerar_excel_horario_cp45
 from src.graficos_cp45 import (
     grafico_curtailment_cenarios_cp45,
     grafico_corte_cenarios_cp45,
@@ -274,7 +273,21 @@ st.markdown(
             line-height: 1;
         }
 
-        /* Barra suspensa de filtros */
+        /* A quinta opção do menu continua acessível em telas estreitas. */
+.sin-navbar-menu {
+    min-width: 0;
+    overflow-x: auto;
+    padding: 0.15rem 0;
+}
+.sin-navbar-menu .sin-navbar-item {
+    flex-shrink: 0;
+}
+.st-key-pagina_termicas {
+    width: min(1500px, calc(100vw - 3rem));
+    margin: 1rem auto 2rem;
+}
+
+/* Barra suspensa de filtros */
 
         .st-key-filtros_mapa {
             position: relative;
@@ -284,7 +297,7 @@ st.markdown(
 
             margin-top: 14px;
             margin-right: auto;
-            margin-bottom: -72px;
+            margin-bottom: 0;
             margin-left: auto;
 
             padding: 0.55rem 0.75rem 0.7rem;
@@ -397,107 +410,14 @@ st.markdown(
             border: 0;
         }
 
-        /* Regras das bases */
-
-        .st-key-informacoes_bases {
-            width: min(460px, calc(100vw - 2rem));
-        
-            margin-top: 0.75rem;
-            margin-right: auto;
-            margin-bottom: 1.25rem;
-            margin-left: 1rem;
-        }
-        
-        .st-key-informacoes_bases
-        details {
-            background-color: transparent;
-        
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 8px;
-        
-            box-shadow: none !important;
-        }
-        
-        .st-key-informacoes_bases
-        details[open] {
-            background-color: #f8fafc;
-        }
-        
-        .st-key-informacoes_bases
-        summary {
-            min-height: 38px;
-            padding: 0.35rem 0.65rem;
-        
-            color: #64748b;
-            font-size: 0.8rem;
-            font-weight: 500;
-        }
-        
-        .st-key-informacoes_bases
-        summary:hover {
-            color: #334155;
-            background-color: #f8fafc;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stExpanderDetails"] {
-            padding: 0.25rem 0.75rem 0.65rem;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] {
-            color: #64748b;
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] ul {
-            margin-top: 0.25rem;
-            margin-bottom: 0;
-            padding-left: 1.15rem;
-        }
-        
-        .st-key-informacoes_bases
-        div[data-testid="stMarkdownContainer"] li {
-            margin-bottom: 0.28rem;
-        }
-        /* Premissas da CP45 */
-        .st-key-informacoes_cp45 {
+        /* Premissas e variáveis: mesmo formato compacto da aba Térmicas. */
+        .st-key-premissas_pagina {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 1rem;
-            margin-right: auto;
-            margin-bottom: 2rem;
-            margin-left: auto;
+            margin: 1rem auto 2rem;
         }
-        .st-key-informacoes_cp45 details {
-            width: 720px;
-        }
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] {
-            color: #64748b;
-        
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-        
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] ul {
-            margin-top: 0.25rem;
-            margin-bottom: 0;
-            padding-left: 1.15rem;
-        }
-        
-        .st-key-informacoes_cp45
-        div[data-testid="stMarkdownContainer"] li {
-            margin-bottom: 0.28rem;
-        }
-        
-        .st-key-informacoes_cp45
-        strong {
-            font-size: 0.78rem;
-            font-weight: 600;
+
+        .st-key-premissas_pagina [data-testid="stMarkdownContainer"] :is(p, li, th, td, code) {
+            font-size: 0.8125rem;
         }
 
         /* Filtros da página Subsistemas */
@@ -612,8 +532,8 @@ st.markdown(
             font-weight: 600;
         }
         
-        /* Filtros da página CP45 */
-        .st-key-filtros_cp45 {
+        /* Filtros de período da CP45 e de Térmicas */
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas) {
             position: relative;
             z-index: 10;
         
@@ -638,7 +558,7 @@ st.markdown(
             box-sizing: border-box;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stVerticalBlockBorderWrapper"] {
             padding: 0;
             background: transparent;
@@ -646,14 +566,14 @@ st.markdown(
             box-shadow: none;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stSelectbox"] label {
             color: #334155;
             font-size: 0.78rem;
             font-weight: 600;
         }
         
-        .st-key-filtros_cp45
+        :is(.st-key-filtros_cp45, .st-key-filtros_termicas)
         div[data-testid="stButton"] button {
             min-height: 40px;
             border-radius: 9px;
@@ -673,6 +593,10 @@ st.markdown(
         .st-key-filtros_subsistemas
         div[data-testid="stSpinner"] p {
             color: #475569;
+        }
+
+        :is(.st-key-filtros_subsistemas, .st-key-filtros_cp45, .st-key-filtros_termicas)
+        div[data-testid="stSpinner"] p {
             font-size: 0.82rem;
         }
 
@@ -723,51 +647,23 @@ st.markdown(
             font-size: 0.55rem;
         }
         
-        /* Cabeçalho subsistemas */
-        .cabecalho-subsistemas {
-            width: min(1180px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 1rem;
-            margin-left: auto;
-        }
-        
-        .cabecalho-subsistemas h1 {
-            margin: 0 0 0.35rem;
-        
-            color: #0f2948;
-            font-size: 1.65rem;
-            font-weight: 700;
-        }
-        
-        /* Cabeçalho ativos elera */
-        .cabecalho-ativos-elera {
+        /* Títulos das páginas: mesma referência visual de Ativos Elera. */
+        :is(.cabecalho-subsistemas, .cabecalho-ativos-elera, .cabecalho-cp45) {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 0.85rem;
-            margin-left: auto;
+            margin: 0.35rem auto 0.85rem;
         }
-        
-        .cabecalho-ativos-elera h1 {
+
+        :is(.cabecalho-subsistemas, .cabecalho-ativos-elera, .cabecalho-cp45) h1 {
             margin: 0 0 0.25rem;
-        
+            padding: 0;
+            font-family: inherit;
             color: #0f2948;
             font-size: 1.65rem;
             font-weight: 700;
             line-height: 1.2;
+            text-align: left;
         }
-        /* Cabeçalho CP45 */
-        .cabecalho-cp45 {
-            width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0.35rem;
-            margin-right: auto;
-            margin-bottom: 0.85rem;
-            margin-left: auto;
-        }
+
         /* Seletor de usina CP45*/
         .st-key-seletor_usina_cp45 {
             width: min(1500px, calc(100vw - 3rem));
@@ -1200,7 +1096,8 @@ st.markdown(
             padding: 0;
         }
         
-        .titulo-card-grafico {
+        .titulo-card-grafico,
+        .st-key-pagina_termicas .st-key-card_ranking_termicas [data-testid="stHeading"] h3 {
             display: flex;
             align-items: center;
         
@@ -1278,22 +1175,26 @@ st.markdown(
             line-height: 1;
             white-space: nowrap;
         }
-        /*Análise individual dos ativos Elera*/
+        /* Subtítulos de seção: mesma hierarquia de Análise por ativo. */
         
         .titulo-secao-elera {
             width: min(1500px, calc(100vw - 3rem));
-        
-            margin-top: 0;
-            margin-right: auto;
-            margin-bottom: 0.65rem;
-            margin-left: auto;
-        
+            margin-inline: auto;
+        }
+
+        .titulo-secao-elera,
+        .st-key-pagina_termicas [data-testid="stHeading"] h3:not(.st-key-card_ranking_termicas *) {
+            margin-block: 0 0.65rem;
+            padding: 0;
             color: #0f2948;
+            font-family: inherit;
             font-size: 1.15rem;
             font-weight: 700;
             line-height: 1.2;
+            letter-spacing: normal;
+            text-align: left;
         }
-        
+
         .st-key-seletor_ativo_elera,
         .st-key-analise_individual_elera {
             width: min(1500px, calc(100vw - 3rem));
@@ -1808,15 +1709,20 @@ st.markdown(
             margin-left: auto;
             margin-bottom: 1rem;
         }
-        /* Premissas CP45 */
-        .st-key-card_premissas_cp45 {
-            width: min(1500px, calc(100vw - 3rem));
-        
-            margin-right: auto;
-            margin-left: auto;
-            margin-bottom: 2rem;
+        /* Contorno dos cards CP45, no padrão dos gráficos de Subsistemas. */
+        :is(.st-key-seletor_usina_cp45, .st-key-card_comparacao_cp45,
+            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45) {
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            box-shadow: 0 6px 18px rgba(15, 42, 70, 0.08);
         }
-        
+        :is(.st-key-seletor_usina_cp45, .st-key-card_comparacao_cp45,
+            .st-key-card_mensal_cp45, .st-key-card_tabela_cp45)
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            border: 0;
+            box-shadow: none;
+        }
+
         /* botões de download*/
         .st-key-download_mensal,
         .st-key-download_heatmap,
@@ -1825,7 +1731,8 @@ st.markdown(
         .st-key-download_detalhado,
         .st-key-download_portfolio_elera,
         .st-key-download_ativo_elera,
-        .st-key-download_detalhado_elera {
+        .st-key-download_detalhado_elera,
+        [class*="st-key-download_cp45"] {
             display: flex;
             align-items: center;
             justify-content: flex-end;
@@ -1847,6 +1754,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"],
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"],
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] {
             display: flex;
             align-items: center;
@@ -1869,6 +1778,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button {
             position: relative;
         
@@ -1920,6 +1831,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:hover,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:hover,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:hover {
             background-color: #6b9de8 !important;
         
@@ -1946,6 +1859,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:active,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:active,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:active {
             background-color: #5d8ed7 !important;
             transform: translateY(0);
@@ -1966,6 +1881,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button:focus-visible,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button:focus-visible,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button:focus-visible {
             outline: 3px solid rgba(122, 170, 240, 0.35);
             outline-offset: 2px;
@@ -2004,6 +1921,10 @@ st.markdown(
         .st-key-download_detalhado_elera
         div[data-testid="stDownloadButton"] button p,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button span,
+        [class*="st-key-download_cp45"]
+        div[data-testid="stDownloadButton"] button p,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button span {
             visibility: hidden;
         
@@ -2031,6 +1952,8 @@ st.markdown(
         .st-key-download_ativo_elera
         div[data-testid="stDownloadButton"] button::before,
         .st-key-download_detalhado_elera
+        div[data-testid="stDownloadButton"] button::before,
+        [class*="st-key-download_cp45"]
         div[data-testid="stDownloadButton"] button::before {
             content: "";
         
@@ -2334,7 +2257,8 @@ st.markdown(
 
         /* card de tabela completa download */
 
-        .st-key-card_exportacao_subsistemas {
+        .st-key-card_exportacao_subsistemas,
+        .st-key-card_exportacao_cp45 {
             width: min(1500px, calc(100vw - 3rem));
         
             margin-top: 0;
@@ -2356,6 +2280,8 @@ st.markdown(
         }
         
         .st-key-card_exportacao_subsistemas
+        div[data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-card_exportacao_cp45
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border: 0;
             box-shadow: none;
@@ -2442,7 +2368,8 @@ st.markdown(
 
             .titulo-secao-elera,
             .st-key-seletor_ativo_elera,
-            .st-key-analise_individual_elera {
+            .st-key-analise_individual_elera,
+            .st-key-pagina_termicas {
                 width: calc(100vw - 1rem);
             }
             
@@ -2578,29 +2505,12 @@ def obter_ultima_competencia_completa(
     )
 
 
-def obter_meses_disponiveis(
-    ano,
-    ultimo_ano_completo,
-    ultimo_mes_completo,
-):
-    """
-    Retorna os meses permitidos para o ano selecionado.
-    """
+def obter_meses_disponiveis(ano, ultimo_ano_completo, ultimo_mes_completo):
+    return sorted(p.month for p in competencias_disponiveis if p.year == ano)
 
-    if ano < ultimo_ano_completo:
-        return list(
-            range(1, 13)
-        )
 
-    if ano == ultimo_ano_completo:
-        return list(
-            range(
-                1,
-                ultimo_mes_completo + 1,
-            )
-        )
-
-    return []
+def obter_anos_disponiveis():
+    return sorted({p.year for p in competencias_disponiveis})
 
 
 def formatar_mes(
@@ -2660,34 +2570,81 @@ def validar_periodo_interface(
     Valida um período que pode abranger mais de um ano.
     """
 
-    competencia_inicial = (
-        ano_inicial,
-        mes_inicial,
-    )
+    inicio = pd.Period(year=ano_inicial, month=mes_inicial, freq="M")
+    fim = pd.Period(year=ano_final, month=mes_final, freq="M")
+    validar_intervalo(competencias_disponiveis, inicio, fim)
 
-    competencia_final = (
-        ano_final,
-        mes_final,
-    )
 
-    ultima_competencia_completa = (
-        ultimo_ano_completo,
-        ultimo_mes_completo,
-    )
+from src.cobertura_mensal import (
+    competencias_pagina, competencias_pld, competencias_snapshot, estado_dados,
+    estados_fonte, validar_intervalo,
+)
+from src.dados_pld import PASTA_PLD
 
-    if competencia_inicial > competencia_final:
-        raise ValueError(
-            "A competência inicial não pode ser posterior "
-            "à competência final."
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def cobertura_fonte_cache(fonte, estado):
+    return competencias_pld() if fonte == "PLD" else competencias_snapshot(fonte)
+
+
+from src.leitura_parquet import INICIO_COBERTURA_UFV, identidade_snapshot
+
+
+def exibir_cobertura_solar(filtros, *, cp45=False, fonte_resultado=None):
+    """Avisa sobre a seleção aplicada; retorna se há dados para analisá-la."""
+    if not cp45 and "UFV" not in filtros["fontes"]:
+        return True
+    inicio = filtros["ano_inicial"], filtros["mes_inicial"]
+    fim = filtros["ano_final"], filtros["mes_final"]
+    if inicio >= INICIO_COBERTURA_UFV:
+        return True
+    if fim < INICIO_COBERTURA_UFV and (cp45 or "EOL" not in filtros["fontes"]):
+        if cp45:
+            st.info(
+                "A CP45 precisa de cobertura solar para comparar todos os cenários. "
+                "O ONS não tem dados solares antes de abril/2024. "
+                "Selecione um período que inclua abril/2024 ou um mês posterior."
+            )
+        else:
+            st.info(
+                "Sem dados solares no período selecionado. A base do ONS começa em abril/2024. "
+                "Selecione um período a partir de abril/2024 ou escolha Eólica."
+            )
+        return False
+    inicio_excluido = formatar_competencia(*inicio)
+    fim_excluido = formatar_competencia(*min(fim, (2024, 3)))
+    meses_excluidos = (
+        inicio_excluido if inicio_excluido == fim_excluido
+        else f"{inicio_excluido} a {fim_excluido}"
+    )
+    if cp45 and fonte_resultado == "EOL":
+        st.info(
+            f"Em {meses_excluidos}, há dados eólicos, mas não há cobertura solar. "
+            "Nesses meses, os cenários combinados não incluem dados solares."
         )
-
-    if competencia_final > ultima_competencia_completa:
-        raise ValueError(
-            "A competência final selecionada ainda não "
-            "está completamente disponível."
+    else:
+        aviso = (
+            f"Sem cobertura solar em {meses_excluidos}. A base solar começa em abril/2024. "
+            "Os meses sem dados solares não são exibidos como zero."
         )
+        if not cp45 and "EOL" in filtros["fontes"]:
+            aviso += " Os dados eólicos desses meses permanecem na análise."
+        st.info(aviso)
+    return True
 
-def executar_pipeline_aplicacao(
+def executar_pipeline_aplicacao(ano_inicial, mes_inicial, ano_final, mes_final,
+                                fontes, data_referencia, timeout):
+    if "UFV" in fontes and (ano_inicial, mes_inicial) < (2024, 4):
+        st.warning(
+            "A base solar começa em abril de 2024. Janeiro a março de 2024 "
+            "não têm cobertura UFV e não são contabilizados como geração ou corte zero."
+        )
+    return _executar_pipeline_snapshot(
+        ano_inicial, mes_inicial, ano_final, mes_final, fontes,
+        data_referencia, timeout, identidade_snapshot())
+
+@st.cache_resource(show_spinner=False, max_entries=2)
+def _executar_pipeline_snapshot(
     ano_inicial,
     mes_inicial,
     ano_final,
@@ -2695,24 +2652,12 @@ def executar_pipeline_aplicacao(
     fontes,
     data_referencia,
     timeout,
+    snapshot_id,
 ):
-    return _executar_pipeline_com_cache(
-        ano_inicial, mes_inicial, ano_final, mes_final, fontes, data_referencia,
-        timeout, identidade_fator_capacidade(),
-    )
+    """
+    Executa o pipeline e mantém os resultados em cache.
+    """
 
-
-@st.cache_resource(show_spinner=False)
-def _executar_pipeline_com_cache(
-    ano_inicial,
-    mes_inicial,
-    ano_final,
-    mes_final,
-    fontes,
-    data_referencia,
-    timeout,
-    snapshot_fator_capacidade,
-):
     return preparar_dados_aplicacao(
         ano_inicial=ano_inicial,
         mes_inicial=mes_inicial,
@@ -2722,6 +2667,23 @@ def _executar_pipeline_com_cache(
         data_referencia=data_referencia,
         timeout=timeout,
     )
+
+from src.pipeline_mapa_eficiente import preparar_dados_mapa
+
+
+def executar_mapa_aplicacao(ano_inicial, mes_inicial, ano_final, mes_final,
+                            fontes, data_referencia, timeout):
+    return _executar_mapa_snapshot(ano_inicial, mes_inicial, ano_final, mes_final,
+                                  fontes, data_referencia, timeout,
+                                  (identidade_snapshot(), identidade_fator_capacidade()))
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _executar_mapa_snapshot(ano_inicial, mes_inicial, ano_final, mes_final,
+                            fontes, data_referencia, timeout, snapshot_id):
+    return preparar_dados_mapa(ano_inicial, mes_inicial, ano_final, mes_final,
+                               fontes, data_referencia, timeout)
+
 
 @st.cache_data(show_spinner=False)
 
@@ -2733,6 +2695,11 @@ def carregar_ufs_aplicacao(
     """
 
     return carregar_malha_ufs(caminho_geojson)
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def carregar_subestacoes_mapa_inicial():
+    return preparar_subestacoes_mapa(carregar_subestacoes(timeout=8))
+
 
 def construir_mapa_aplicacao(
     dados_pipeline,
@@ -2770,6 +2737,7 @@ def construir_mapa_aplicacao(
         ponto_series_by_latlon=dados_pipeline[
             "ponto_series_by_latlon"
         ],
+        subestacoes_mapa=dados_pipeline.get("subestacoes_mapa"),
     )
 
     return (
@@ -2791,12 +2759,7 @@ def renderizar_filtros_subsistemas(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            ultimo_ano_completo + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -2957,12 +2920,7 @@ def renderizar_filtros_ativos_elera(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            ultimo_ano_completo + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -3115,12 +3073,7 @@ def renderizar_filtros_cp45(
         for acionado. Caso contrário, retorna None.
     """
 
-    anos_disponiveis = list(
-        range(
-            ANO_MINIMO,
-            ultimo_ano_completo + 1,
-        )
-    )
+    anos_disponiveis = obter_anos_disponiveis()
 
     with st.container(
         border=True,
@@ -3242,6 +3195,79 @@ def renderizar_filtros_cp45(
         status_cp45
     )
     
+# Premissas exibidas após o conteúdo da aba, inclusive antes de aplicar filtros.
+_CAMPOS_RENOVAVEIS_PREMISSAS = (
+    ("val_geracao, val_geracaolimitada, val_disponibilidade, val_geracaoreferencia",
+     "Insumos do cálculo de corte e geração esperada pelo SINmulator."),
+    ("cod_razaorestricao", "Motivo da restrição: ENE, REL ou CNF."),
+)
+
+_PREMISSAS_POR_ABA = {
+    "mapa": (
+        """- **Perfil horário:** média das meias horas observadas em cada hora do dia, no período e na fonte aplicados. O ponto de conexão reúne os perfis das usinas a ele vinculadas.
+- **Geração esperada:** geração verificada mais o corte calculado pelo SINmulator.
+- **Rede e capacidade:** a potência instalada usa o último mês completo validado do Fator de Capacidade. Subestações e linhas usam os cadastros do ONS.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, nom_usina", "Horário e identificação da usina na base de restrição."),
+         ("id_ons, val_capacidadeinstalada", "Identificação e potência instalada no Fator de Capacidade."),
+         ("nom_subestacao, nom_agente_principal, val_niveltensao, val_latitude, val_longitude",
+          "Nome, agente, tensão e localização no cadastro de subestações."),
+         ("nom_linhadetransmissao, nom_subestacao_de, nom_subestacao_para",
+          "Identificação e extremidades das linhas de transmissão.")),
+    ),
+    "subsistemas": (
+        """- **Energia:** soma dos intervalos de 30 minutos de eólica e/ou solar no período aplicado. Cada valor em MWmed é multiplicado por 0,5 h para obter MWh.
+- **Indicadores:** taxa de corte é o curtailment dividido pela geração esperada; participação é a parcela do corte total atribuída a cada subsistema.
+- **Perfil horário:** soma das usinas por subsistema e meia hora, seguida pela média por hora do dia. Intervalos ausentes não são preenchidos; os tipos de corte usam os mesmos intervalos observados.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, id_subsistema", "Agrupamento por período, hora e subsistema.")),
+    ),
+    "ativos_elera": (
+        """- **Portfólio:** Janaúba, Alex, Alto Sertão, Renascença, Pontal, Seridó e Faísa, conforme a fonte e o período aplicados.
+- **Participação da Elera:** corte e geração esperada são ponderados pela participação cadastrada: 59,92% em Faísa e 100% nos demais.
+- **Energia e composição:** cada meia hora em MWmed é convertida em MWh com o fator 0,5 h. A composição dos cortes do ativo separa ENE, REL e CNF.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, nom_usina", "Identificação dos ativos e agrupamento temporal.")),
+    ),
+    "cp45": (
+        """- **Atual:** corte ENE calculado a partir dos registros do ONS. As duas meias horas renováveis são convertidas em MWh e somadas por hora.
+- **Cenários:** 1 e 2 somam o corte ENE e a energia vertida turbinável (EVT). No 1, a geração hidráulica esperada inclui só os conjuntos com EVT na hora; no 2, todos os conjuntos da base hidráulica. O 3 rateia entre eólica e solar; o 4 rateia por fonte, sem EVT em ambos.
+- **Rateio:** a taxa horária é o corte dividido pela geração esperada do grupo. A usa a taxa nacional; B usa a taxa do subsistema quando os preços dos quatro submercados divergem e a nacional quando são iguais. As diferenças são cenário menos Atual.""",
+        (*_CAMPOS_RENOVAVEIS_PREMISSAS,
+         ("din_instante, id_subsistema, nom_usina", "Hora, subsistema e ativo nas bases renováveis."),
+         ("din_instante, id_subsistema, val_geracao, val_energiavertidaturbinavel",
+          "Hora, subsistema, geração hidráulica e EVT na base do ONS."),
+         ("MES_REFERENCIA, DIA, HORA, SUBMERCADO, PLD_HORA",
+          "Campos do PLD horário da CCEE usados para identificar o descolamento.")),
+    ),
+}
+
+
+def exibir_premissas_pagina(pagina, *, competencia_fator=None):
+    premissas, campos = _PREMISSAS_POR_ABA[pagina]
+    titulo_campos = "Campos originais do ONS e da CCEE" if pagina == "cp45" else "Campos originais do ONS utilizados"
+    linhas = "\n".join(
+        f"| {', '.join(f'`{campo}`' for campo in nomes.split(', '))} | {uso} |"
+        for nomes, uso in campos
+    )
+    with st.container(key="premissas_pagina"), st.expander("Premissas e variáveis da análise"):
+        if competencia_fator:
+            st.caption(f"Fator de capacidade em uso: {competencia_fator}.")
+        st.markdown(
+            f"{premissas}\n\n**{titulo_campos}**\n\n"
+            f"| Campos | Uso |\n| --- | --- |\n{linhas}"
+        )
+
+
+def mensagem_carregamento_dados(periodo):
+    inicio = formatar_competencia(ano=periodo["ano_inicial"], mes=periodo["mes_inicial"])
+    fim = formatar_competencia(ano=periodo["ano_final"], mes=periodo["mes_final"])
+    return (
+        f"Coletando e processando os dados de {inicio} a {fim}. "
+        "A primeira execução pode levar alguns minutos."
+    )
+
+
 def renderizar_pagina_subsistemas(
     hoje,
     ultimo_ano_completo,
@@ -3250,6 +3276,8 @@ def renderizar_pagina_subsistemas(
     """
     Renderiza a página de análise dos subsistemas.
     """
+
+    from src.subsistemas_monthly import preparar_dados_subsistemas
 
     try:
         (
@@ -3280,6 +3308,8 @@ def renderizar_pagina_subsistemas(
     )
 
     if filtros_aplicados is not None:
+        st.session_state.pop("dados_subsistemas", None)
+        st.session_state.pop("periodo_processado_subsistemas", None)
         st.session_state[
             "filtros_subsistemas"
         ] = filtros_aplicados
@@ -3294,39 +3324,15 @@ def renderizar_pagina_subsistemas(
 
     if filtros_subsistemas is None:
         return
-    
+    if not exibir_cobertura_solar(filtros_subsistemas):
+        st.session_state["processar_subsistemas"] = False
+        return
+
     if st.session_state.get(
         "processar_subsistemas",
         False,
     ):
-        competencia_inicial = (
-            formatar_competencia(
-                ano=filtros_subsistemas[
-                    "ano_inicial"
-                ],
-                mes=filtros_subsistemas[
-                    "mes_inicial"
-                ],
-            )
-        )
-
-        competencia_final = (
-            formatar_competencia(
-                ano=filtros_subsistemas[
-                    "ano_final"
-                ],
-                mes=filtros_subsistemas[
-                    "mes_final"
-                ],
-            )
-        )
-
-        mensagem_processamento = (
-            "Coletando e processando os dados de "
-            f"{competencia_inicial} a "
-            f"{competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
+        mensagem_processamento = mensagem_carregamento_dados(filtros_subsistemas)
 
         try:
             with status_subsistemas.container():
@@ -3334,7 +3340,7 @@ def renderizar_pagina_subsistemas(
                     mensagem_processamento
                 ):
                     dados_subsistemas = (
-                        executar_pipeline_aplicacao(
+                        preparar_dados_subsistemas(
                             ano_inicial=(
                                 filtros_subsistemas[
                                     "ano_inicial"
@@ -3360,8 +3366,6 @@ def renderizar_pagina_subsistemas(
                                     "fontes"
                                 ]
                             ),
-                            data_referencia=hoje,
-                            timeout=TIMEOUT_PIPELINE,
                         )
                     )
         
@@ -3474,6 +3478,7 @@ def renderizar_pagina_subsistemas(
     ]
     
     try:
+        perfil_subsistemas = preparar_download_perfil_horario(df_curtailment_subsistemas)
         kpis_subsistemas = (
             calcular_kpis_subsistemas_aplicacao(
                 df_curtailment_subsistemas
@@ -4361,19 +4366,11 @@ def renderizar_pagina_subsistemas(
                         # ====================================================
                 
                         try:
-                            dados_download_heatmap = (
-                                preparar_download_perfil_horario(
-                                    df_curtailment_subsistemas
-                                )
+                            arquivo_heatmap_xlsx = gerar_excel_dataframe(
+                                df=perfil_subsistemas,
+                                nome_planilha="Perfil horário",
                             )
-                
-                            arquivo_heatmap_xlsx = (
-                                gerar_excel_dataframe(
-                                    df=dados_download_heatmap,
-                                    nome_planilha="Perfil horário",
-                                )
-                            )
-                
+
                         except (
                             TypeError,
                             ValueError,
@@ -4546,6 +4543,7 @@ def renderizar_pagina_subsistemas(
                                     "#A61E4D",
                                 ],
                             ],
+                            zmin=0,
                             aspect="auto",
                             labels={
                                 "x": "Hora do dia",
@@ -4555,6 +4553,7 @@ def renderizar_pagina_subsistemas(
                         )
                         
                         fig_heatmap.update_traces(
+                            hoverongaps=False,
                             xgap=3,
                             ygap=5,
                             hovertemplate=(
@@ -4651,6 +4650,11 @@ def renderizar_pagina_subsistemas(
                         ) 
                         
                 
+                        st.caption(
+                            "Média do corte total a cada 30 min, incluindo os intervalos "
+                            "observados sem corte. Células em branco indicam ausência de dados."
+                        )
+
                 with coluna_direita_inferior:
                     with st.container(
                         border=True,
@@ -5064,7 +5068,8 @@ def renderizar_pagina_subsistemas(
     try:
         tabela_resumo_subsistemas = (
             preparar_resumo_subsistemas_aplicacao(
-                df_curtailment_subsistemas
+                df_curtailment_subsistemas,
+                perfil_subsistemas,
             )
         )
     
@@ -5287,6 +5292,7 @@ def renderizar_pagina_subsistemas(
             st.html(
                 html_tabela_resumo
             )
+            st.caption("Hora crítica: maior corte médio no perfil horário de Todos.")
 
     # ============================================================
     # EXPORTAÇÃO DA ANÁLISE DETALHADA
@@ -5296,7 +5302,7 @@ def renderizar_pagina_subsistemas(
         border=True,
         key="card_exportacao_subsistemas",
     ):
-        (coluna_texto_exportacao,coluna_granularidade,coluna_download_detalhado) = st.columns([5,1.8,0.45],vertical_alignment="center")
+        (coluna_texto_exportacao,coluna_granularidade,coluna_download_detalhado) = st.columns([4.8, 1.8, 2.2], vertical_alignment="center")
     
         with coluna_texto_exportacao:
             st.html(
@@ -5328,45 +5334,55 @@ def renderizar_pagina_subsistemas(
         granularidade_codigo = (GRANULARIDADES_EXPORTACAO[granularidade_rotulo])
     
         arquivo_exportacao_xlsx = None
-    
-        try:
-            dados_exportacao_subsistemas = (
-                preparar_exportacao_subsistemas_aplicacao(
-                    df_curtailment=(df_curtailment_subsistemas),
-                    granularidade=(granularidade_codigo)
-                )
-            )
-    
-            nome_planilha_exportacao = {
-                "DIA_HORA": "Dia e hora",
-                "MES_HORA": "Mês e hora",
-                "ANO_HORA": "Ano e hora",
-                "DIA": "Dia",
-                "MES": "Mês",
-                "ANO": "Ano",
-            }[granularidade_codigo]
-    
-            arquivo_exportacao_xlsx = (
-                gerar_excel_dataframe(
-                    df=dados_exportacao_subsistemas,
-                    nome_planilha=(
-                        nome_planilha_exportacao
-                    ),
-                )
-            )
-    
-        except (
-            TypeError,
-            ValueError,
-            KeyError,
-        ) as erro_exportacao:
-            st.warning("Não foi possível preparar a análise detalhada para download.")
-    
-            st.caption(str(erro_exportacao))
-    
         with coluna_download_detalhado:
+            botoes_exportacao = st.container(
+                horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small",
+            )
+        with botoes_exportacao:
+            preparar_exportacao = st.button(
+                "Preparar Excel", key="preparar_exportacao_detalhada_subsistemas"
+            )
+
+        if preparar_exportacao:
+    
+            try:
+                dados_exportacao_subsistemas = (
+                    preparar_exportacao_subsistemas_aplicacao(
+                        df_curtailment=(df_curtailment_subsistemas),
+                        granularidade=(granularidade_codigo)
+                    )
+                )
+    
+                nome_planilha_exportacao = {
+                    "DIA_HORA": "Dia e hora",
+                    "MES_HORA": "Mês e hora",
+                    "ANO_HORA": "Ano e hora",
+                    "DIA": "Dia",
+                    "MES": "Mês",
+                    "ANO": "Ano",
+                }[granularidade_codigo]
+
+                arquivo_exportacao_xlsx = (
+                    gerar_excel_dataframe(
+                        df=dados_exportacao_subsistemas,
+                        nome_planilha=(
+                            nome_planilha_exportacao
+                        ),
+                    )
+                )
+    
+            except (
+                TypeError,
+                ValueError,
+                KeyError,
+            ) as erro_exportacao:
+                st.warning("Não foi possível preparar a análise detalhada para download.")
+    
+                st.caption(str(erro_exportacao))
+    
+        with botoes_exportacao:
             with st.container(
-                key="download_detalhado",
+                key="download_detalhado", width="content",
             ):
                 if arquivo_exportacao_xlsx is not None:
                     nome_granularidade_arquivo = (granularidade_codigo.lower())
@@ -5388,7 +5404,8 @@ def renderizar_pagina_subsistemas(
                         file_name=(nome_arquivo_exportacao),
                         mime=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
                         help=("Baixar a análise detalhada por subsistema na granularidade selecionada"),
-                        key="botao_download_detalhado"
+                        key="botao_download_detalhado",
+                        on_click="ignore",
                     )
 
 def renderizar_pagina_ativos_elera(
@@ -5435,48 +5452,37 @@ def renderizar_pagina_ativos_elera(
     #==========================================
     
     if filtros_aplicados is not None:
+        st.session_state.pop("dados_ativos_elera", None)
+        st.session_state.pop("periodo_processado_ativos_elera", None)
         st.session_state["filtros_ativos_elera"] = filtros_aplicados
         st.session_state["processar_ativos_elera"] = True
         
     filtros_ativos_elera = (st.session_state.get("filtros_ativos_elera"))
     if filtros_ativos_elera is None:
         return
-    
+    if not exibir_cobertura_solar(filtros_ativos_elera):
+        st.session_state["processar_ativos_elera"] = False
+        return
+
     #==========================================
     # PROCESSAMENTO
     #==========================================
     
     if st.session_state.get("processar_ativos_elera",False):
-        competencia_inicial = formatar_competencia(
-            ano=filtros_ativos_elera["ano_inicial"],
-            mes=filtros_ativos_elera["mes_inicial"],
-        )
-
-        competencia_final = formatar_competencia(
-            ano=filtros_ativos_elera["ano_final"],
-            mes=filtros_ativos_elera["mes_final"],
-        )
-
-        mensagem_processamento = (
-            "Coletando e processando os dados de "
-            f"{competencia_inicial} a {competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
+        mensagem_processamento = mensagem_carregamento_dados(filtros_ativos_elera)
 
         try:
             with status_ativos_elera.container():
                 with st.spinner(mensagem_processamento):
-                    dados_ativos_elera = (
-                        executar_pipeline_aplicacao(
-                            ano_inicial=(filtros_ativos_elera["ano_inicial"]),
-                            mes_inicial=(filtros_ativos_elera["mes_inicial"]),
-                            ano_final=(filtros_ativos_elera["ano_final"]),
-                            mes_final=(filtros_ativos_elera["mes_final"]),
-                            fontes=tuple(filtros_ativos_elera["fontes"]),
-                            data_referencia=hoje,
-                            timeout=TIMEOUT_PIPELINE,
+                    dados_ativos_elera = {
+                        "df_curtailment": carregar_portfolio_mensal(
+                            filtros_ativos_elera["ano_inicial"],
+                            filtros_ativos_elera["mes_inicial"],
+                            filtros_ativos_elera["ano_final"],
+                            filtros_ativos_elera["mes_final"],
+                            filtros_ativos_elera["fontes"],
                         )
-                    )
+                    }
 
             st.session_state["dados_ativos_elera"] = dados_ativos_elera
 
@@ -5508,6 +5514,25 @@ def renderizar_pagina_ativos_elera(
         return
 
     df_curtailment_ativos_elera = (dados_ativos_elera["df_curtailment"])
+
+    inicio_resumo = formatar_competencia(
+        ano=periodo_processado["ano_inicial"], mes=periodo_processado["mes_inicial"],
+    )
+    fim_resumo = formatar_competencia(
+        ano=periodo_processado["ano_final"], mes=periodo_processado["mes_final"],
+    )
+    rotulo_fonte = periodo_processado["rotulo_fonte"]
+    fonte_resumo = ROTULOS_FONTES_RESUMIDOS.get(rotulo_fonte, rotulo_fonte)
+    quantidade_registros = f"{len(df_curtailment_ativos_elera):,}".replace(",", ".")
+    resumo_ativos_elera.html(
+        '<div class="resumo-subsistemas-filtros">'
+        '<span class="resumo-subsistemas-indicador">●</span>'
+        '<span>'
+        f'Foram processados <strong>{quantidade_registros} registros</strong> '
+        f'no período de <strong>{inicio_resumo}</strong> a <strong>{fim_resumo}</strong>, '
+        f'para a fonte <strong>{fonte_resumo}</strong>.'
+        '</span></div>'
+    )
     
     #=====================================
     # CÁLCULO DOS KPIs
@@ -6113,11 +6138,17 @@ def renderizar_pagina_ativos_elera(
         "Faísa": "≈ Faísa",
     }
     
+    ativos_disponiveis, _ = obter_opcoes_ativos_elera(
+        df_curtailment_ativos_elera
+    )
+    # O Streamlit pode manter a escolha anterior quando as opções mudam.
+    if st.session_state.get("ativo_individual_elera") not in ativos_disponiveis:
+        st.session_state.pop("ativo_individual_elera", None)
     with st.container(key="seletor_ativo_elera"):
         ativo_selecionado_elera = st.pills(
             "Selecione o ativo",
-            options=ORDEM_ATIVOS_ELERA,
-            default="Janaúba",
+            options=ativos_disponiveis,
+            default=ativos_disponiveis[0],
             selection_mode="single",
             required=True,
             format_func=lambda ativo: (
@@ -6776,155 +6807,111 @@ def renderizar_pagina_ativos_elera(
                 )
     
                 st.html(html_resumo_ativo)
-                base_composicao_grafico = (analise_ativo_elera["composicao_cortes"][["tipo_curtailment","tipo_rotulo","curtailment_gwh","composicao_pct"]].copy())
                 st.html(
-                    """
-                    <div class="titulo-composicao-circular">
-                        Composição dos cortes no período
-                    </div>
-                    """
+                    '<div class="titulo-card-grafico">'
+                    'Composição dos cortes no período'
+                    '</div>'
                 )
-                ordem_tipos_composicao = ["ENE","REL","CNF"]
-                cores_composicao_cortes = {"ENE": "#3275C9","REL": "#2EAAA5","CNF": "#FF646B"}
-                
-                base_composicao_grafico["tipo_curtailment"] = pd.Categorical(
-                    base_composicao_grafico["tipo_curtailment"],
-                    categories=ordem_tipos_composicao,
-                    ordered=True,
-                )
-                
+                ordem_tipos_composicao = ["ENE", "REL", "CNF"]
+                cores_composicao_cortes = {
+                    codigo: cores_tipos_elera[rotulo]
+                    for rotulo, codigo in TIPOS_CURTAILMENT.items()
+                    if codigo in ordem_tipos_composicao
+                }
+                base_composicao_grafico = analise_ativo_elera["composicao_cortes"]
                 base_composicao_grafico = (
-                    base_composicao_grafico
-                    .sort_values("tipo_curtailment")
-                    .reset_index(drop=True)
+                    base_composicao_grafico.loc[
+                        base_composicao_grafico["curtailment_gwh"] > 0,
+                        ["tipo_curtailment", "tipo_rotulo", "curtailment_gwh", "composicao_pct"],
+                    ]
+                    .set_index("tipo_curtailment")
+                    .reindex(ordem_tipos_composicao)
+                    .dropna(subset=["curtailment_gwh"])
+                    .reset_index()
                 )
 
-                total_curtailment_composicao = (
-                    base_composicao_grafico[
-                        "curtailment_gwh"
-                    ]
-                    .sum()
-                )
-                
-                total_curtailment_central = (
-                    formatar_numero_brasileiro(
-                        total_curtailment_composicao,
-                        casas_decimais=2,
+                if base_composicao_grafico.empty:
+                    st.info("Não há valores de curtailment no período selecionado.")
+                else:
+                    altura_composicao_ativo = 209
+                    tipos = base_composicao_grafico["tipo_curtailment"]
+                    participacoes = base_composicao_grafico["composicao_pct"]
+                    fig_composicao_ativo = px.pie(
+                        base_composicao_grafico,
+                        names="tipo_curtailment",
+                        values="curtailment_gwh",
+                        hole=0.62,
+                        color="tipo_curtailment",
+                        color_discrete_map=cores_composicao_cortes,
+                        category_orders={"tipo_curtailment": ordem_tipos_composicao},
+                        custom_data=["tipo_rotulo"],
                     )
-                )
-                
-                fig_composicao_ativo = px.pie(
-                    base_composicao_grafico,
-                    names="tipo_curtailment",
-                    values="curtailment_gwh",
-                    hole=0.64,
-                    category_orders={"tipo_curtailment": (ordem_tipos_composicao),
-                    },
-                    color="tipo_curtailment",
-                    color_discrete_map=(cores_composicao_cortes),
-                    custom_data=["tipo_rotulo","composicao_pct","curtailment_gwh"]
-                )
-                fig_composicao_ativo.update_traces(
-                    texttemplate="%{percent:.1%}",
-                    textposition="inside",
-                    textfont={
-                        "color": "#FFFFFF",
-                        "size": 11,
-                        "family": (
-                            "Segoe UI, Arial, sans-serif"
+                    fig_composicao_ativo.update_traces(
+                        sort=False,
+                        direction="clockwise",
+                        rotation=0,
+                        domain={"x": [0.05, 0.95], "y": [0.08, 0.92]},
+                        marker={"line": {"color": "#FFFFFF", "width": 0.5}},
+                        text=[
+                            f"{pct:.1f}%" if pct >= 5 else f"{tipo}<br>{pct:.1f}%"
+                            for tipo, pct in zip(tipos, participacoes)
+                        ],
+                        textinfo="text",
+                        textposition=["inside" if pct >= 5 else "outside" for pct in participacoes],
+                        insidetextorientation="horizontal",
+                        insidetextfont={"size": 12, "color": "#FFFFFF"},
+                        outsidetextfont={"size": 11, "color": "#334155"},
+                        hovertemplate=(
+                            "<b>%{label} | %{customdata[0]}</b>"
+                            "<br>Curtailment: %{value:,.2f} GWh"
+                            "<br>Participação: %{percent:.1%}"
+                            "<extra></extra>"
                         ),
-                    },
-                    marker={
-                        "line": {
-                            "color": "#FFFFFF",
-                            "width": 2,
+                        automargin=True,
+                    )
+                    total_formatado = formatar_numero_brasileiro(
+                        base_composicao_grafico["curtailment_gwh"].sum()
+                    )
+                    fig_composicao_ativo.update_layout(
+                        height=altura_composicao_ativo,
+                        margin={"l": 40, "r": 12, "t": 15, "b": 15},
+                        uniformtext={"minsize": 9, "mode": "show"},
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        font={"family": "Segoe UI, Arial, sans-serif", "color": "#334155", "size": 12},
+                        legend={
+                            "title": {"text": ""},
+                            "orientation": "v",
+                            "yanchor": "middle",
+                            "y": 0.5,
+                            "xanchor": "left",
+                            "x": 1.02,
+                            "font": {"size": 13, "color": "#334155"},
+                            "itemsizing": "constant",
+                            "traceorder": "normal",
                         },
-                    },
-                    sort=False,
-                    direction="clockwise",
-                    domain={
-                        "x": [
-                            0.0,
-                            0.72,
-                        ],
-                        "y": [
-                            0.0,
-                            1.0,
-                        ],
-                    },
-                    hovertemplate=(
-                        "<b>%{label} | %{customdata[0]}</b>"
-                        "<br>Participação: %{customdata[1]:.2f}%"
-                        "<br>Curtailment: %{customdata[2]:,.2f} GWh"
-                        "<extra></extra>"
-                    ),
-                )
-                fig_composicao_ativo.update_layout(
-                    height=180,
-                    margin={
-                        "l": 0,
-                        "r": 0,
-                        "t": 5,
-                        "b": 5,
-                    },
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    font={
-                        "family": ("Segoe UI, Arial, sans-serif"),
-                        "color": "#334155",
-                        "size": 11,
-                    },
-                    legend={
-                        "title": {
-                            "text": "",
+                        hoverlabel={
+                            "bgcolor": "#FFFFFF",
+                            "bordercolor": "#D9E2EC",
+                            "font": {"color": "#102D57", "size": 12},
                         },
-                        "orientation": "v",
-                        "yanchor": "middle",
-                        "y": 0.5,
-                        "xanchor": "left",
-                        "x": 0.82,
-                        "font": {
-                            "size": 11,
-                            "color": "#334155",
-                        },
-                    },
-                    annotations=[
-                        {
-                            "text": (
-                                f"<b>{total_curtailment_central}</b>"
-                                "<br><span style='font-size:10px'>"
-                                "GWh"
-                                "</span>"
-                            ),
-                            "x": 0.36,
+                        annotations=[{
+                            "text": f"<b>{total_formatado}</b><br>"
+                                    "<span style='font-size:11px'>GWh no período</span>",
+                            "x": 0.5,
                             "y": 0.5,
                             "showarrow": False,
                             "align": "center",
-                            "font": {
-                                "size": 13,
-                                "color": "#102D57",
-                            },
-                        }
-                    ],
-                    hoverlabel={
-                        "bgcolor": "#FFFFFF",
-                        "bordercolor": "#D9E2EC",
-                        "font": {
-                            "color": "#102D57",
-                            "size": 12,
-                        },
-                    },
-                )
-                st.plotly_chart(
-                    fig_composicao_ativo,
-                    width="stretch",
-                    height=180,
-                    config={
-                        "displayModeBar": False,
-                        "responsive": True,
-                    },
-                    key=(f"grafico_composicao_ativo_elera_{ativo_selecionado_elera}"),
-                )
+                            "font": {"size": 16, "color": "#102D57"},
+                        }],
+                    )
+                    st.plotly_chart(
+                        fig_composicao_ativo,
+                        width="stretch",
+                        height=altura_composicao_ativo,
+                        config={"displayModeBar": False, "responsive": True},
+                        key=f"grafico_composicao_ativo_elera_{ativo_selecionado_elera}",
+                    )
     # ============================================================
     # EXPORTAÇÃO DETALHADA DOS ATIVOS ELERA
     # ============================================================
@@ -6935,7 +6922,7 @@ def renderizar_pagina_ativos_elera(
             coluna_recorte_exportacao_elera,
             coluna_granularidade_exportacao_elera,
             coluna_download_exportacao_elera,
-        ) = st.columns([2.7,1.2,1.2,0.35],gap="medium",vertical_alignment="center")
+        ) = st.columns([2.7, 1.2, 1.2, 1.8], gap="medium", vertical_alignment="center")
     
         with coluna_titulo_exportacao_elera:
             st.html(
@@ -6948,23 +6935,20 @@ def renderizar_pagina_ativos_elera(
                     <div class="subtitulo-exportacao-elera">
                         Curtailment por tipo, geração esperada e
                         corte percentual, separados por ativo,
-                        fonte e estado.
+                        fonte e estado. Usa o período aplicado e o recorte
+                        escolhido aqui, independentemente da fonte do painel.
                     </div>
                 </div>
                 """
             )
     
         with coluna_recorte_exportacao_elera:
-            opcoes_recorte_exportacao = [
-                "Portfólio inteiro",
-                "Somente solares",
-                "Somente eólicas",
-                *ORDEM_ATIVOS_ELERA,
-            ]
-    
             recorte_exportacao_elera = st.selectbox(
                 "Ativos",
-                options=opcoes_recorte_exportacao,
+                options=[
+                    "Portfólio inteiro", "Somente eólicas", "Somente solares",
+                    "Alex", "Janaúba", "Alto Sertão", "Renascença", "Pontal", "Seridó", "Faísa",
+                ],
                 index=0,
                 key="recorte_exportacao_elera",
             )
@@ -6982,21 +6966,58 @@ def renderizar_pagina_ativos_elera(
                 index=2,
                 key="granularidade_exportacao_elera",
             )
-        try:
-            base_exportacao_detalhada_elera = (
-                preparar_exportacao_detalhada_elera_aplicacao(
-                    df_curtailment=(df_curtailment_ativos_elera),
-                    recorte_selecionado=(recorte_exportacao_elera),
-                    granularidade=(granularidade_exportacao_elera),
-                )
+        with coluna_download_exportacao_elera:
+            botoes_exportacao_elera = st.container(
+                horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small",
             )
-    
-        except (TypeError,ValueError,KeyError) as erro:
-            st.error("Não foi possível preparar a base detalhada para exportação.")
-            st.exception(erro)
-
+        with botoes_exportacao_elera:
+            preparar_exportacao_elera = st.button("Preparar Excel", key="elera_preparar_excel")
+        if not preparar_exportacao_elera:
             return
-        
+
+        fontes_por_recorte = {
+            "Portfólio inteiro": ("EOL", "UFV"),
+            "Somente eólicas": ("EOL",),
+            "Somente solares": ("UFV",),
+            **{
+                ativo["nome_exibicao"]: ("UFV" if ativo["fonte"] == "Solar" else "EOL",)
+                for ativo in ATIVOS_ELERA.values()
+            },
+        }
+        fontes_exportacao = fontes_por_recorte[recorte_exportacao_elera]
+        ano_i, mes_i = periodo_processado["ano_inicial"], periodo_processado["mes_inicial"]
+        ano_f, mes_f = periodo_processado["ano_final"], periodo_processado["mes_final"]
+        inicio, fim = (ano_i, mes_i), (ano_f, mes_f)
+        if "UFV" in fontes_exportacao and inicio < INICIO_COBERTURA_UFV:
+            st.caption("A base solar do ONS começa em abril/2024. Meses anteriores não são preenchidos com zero.")
+            if fim < INICIO_COBERTURA_UFV:
+                fontes_exportacao = tuple(fonte for fonte in fontes_exportacao if fonte != "UFV")
+        if not fontes_exportacao:
+            st.info("Não há registros solares para exportar no período aplicado.")
+            return
+
+        fontes_painel = set(periodo_processado["fontes"])
+        fontes_adicionais = tuple(fonte for fonte in fontes_exportacao if fonte not in fontes_painel)
+        try:
+            with coluna_titulo_exportacao_elera, st.spinner("Preparando o Excel dos Ativos Elera..."):
+                partes = [df_curtailment_ativos_elera] if fontes_painel.intersection(fontes_exportacao) else []
+                if fontes_adicionais:
+                    partes.append(carregar_fontes_exportacao_elera(
+                        ano_i, mes_i, ano_f, mes_f, fontes_adicionais, snapshot_atual,
+                    ))
+                base_exportacao = partes[0] if len(partes) == 1 else pd.concat(partes, ignore_index=True)
+                base_exportacao_detalhada_elera = preparar_exportacao_detalhada_elera_aplicacao(
+                    df_curtailment=base_exportacao,
+                    recorte_selecionado=recorte_exportacao_elera,
+                    granularidade=granularidade_exportacao_elera,
+                )
+                arquivo_exportacao_detalhada_elera = gerar_excel_dataframe(
+                    df=base_exportacao_detalhada_elera, nome_planilha="Análise detalhada",
+                )
+        except (FileNotFoundError, OSError, TypeError, ValueError, KeyError) as erro:
+            st.warning(f"Não foi possível preparar a exportação: {erro}")
+            return
+
         nomes_recortes_arquivo = {
             "Portfólio inteiro": "portfolio_inteiro",
             "Somente solares": "somente_solares",
@@ -7022,10 +7043,6 @@ def renderizar_pagina_ativos_elera(
         nome_granularidade_arquivo = (nomes_granularidades_arquivo[granularidade_exportacao_elera])
         periodo_inicial_exportacao = (f"{periodo_processado['ano_inicial']}-{periodo_processado['mes_inicial']:02d}")
         periodo_final_exportacao = (f"{periodo_processado['ano_final']}-{periodo_processado['mes_final']:02d}")
-        nome_planilha_exportacao = ("Análise detalhada")
-    
-        arquivo_exportacao_detalhada_elera = (
-            gerar_excel_dataframe(df=base_exportacao_detalhada_elera,nome_planilha=(nome_planilha_exportacao),))
         nome_arquivo_exportacao_elera = (
             "SINmulator_"
             "analise_detalhada_elera_"
@@ -7035,14 +7052,15 @@ def renderizar_pagina_ativos_elera(
             f"{periodo_final_exportacao}"
             ".xlsx"
         )
-        with coluna_download_exportacao_elera:
-            with st.container(key="download_detalhado_elera"):
+        with botoes_exportacao_elera:
+            with st.container(key="download_detalhado_elera", width="content"):
                 st.download_button(
                     label="Baixar",
                     data=(arquivo_exportacao_detalhada_elera),
                     file_name=(nome_arquivo_exportacao_elera),
                     mime=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
                     help=("Baixar a análise detalhada dos ativos selecionados"),
+                    on_click="ignore",
                     key=("botao_download_detalhado_elera_"
                         f"{nome_recorte_arquivo}_{nome_granularidade_arquivo}"),
                 )
@@ -7055,6 +7073,17 @@ def renderizar_pagina_cp45(
     """
     Renderiza a página CP45.
     """
+
+    # A ausência EVT bloqueia apenas CP45, sem impedir as outras páginas.
+    try:
+        snapshot_evt = identidade_snapshot_evt()
+    except DadosEVTIndisponiveis as erro:
+        st.session_state.pop("df_ativos_cenarios_cp45", None)
+        st.error(str(erro))
+        return
+    if st.session_state.get("_snapshot_evt_cp45") != snapshot_evt:
+        st.session_state.pop("df_ativos_cenarios_cp45", None)
+        st.session_state["_snapshot_evt_cp45"] = snapshot_evt
 
     # ========================================================
     # FILTROS
@@ -7083,10 +7112,23 @@ def renderizar_pagina_cp45(
         return
 
     # ========================================================
+    # CABEÇALHO
+    # ========================================================
+    st.html(
+        """
+        <div class="cabecalho-cp45">
+            <h1>CP45</h1>
+        </div>
+        """
+    )
+
+    # ========================================================
     # SALVA FILTROS
     # ========================================================
 
     if filtros_aplicados is not None:
+        # Nunca rotular um resultado antigo com os novos filtros após falha.
+        st.session_state.pop("df_ativos_cenarios_cp45", None)
 
         st.session_state[
             "filtros_cp45"
@@ -7101,6 +7143,10 @@ def renderizar_pagina_cp45(
     )
 
     if filtros_cp45 is None:
+        return
+    if (filtros_cp45["ano_final"], filtros_cp45["mes_final"]) < INICIO_COBERTURA_UFV:
+        st.session_state["processar_cp45"] = False
+        exibir_cobertura_solar(filtros_cp45, cp45=True)
         return
 
     # ========================================================
@@ -7117,87 +7163,21 @@ def renderizar_pagina_cp45(
             with status_cp45.container():
 
                 with st.spinner(
-                    "Preparando análise CP45..."
+                    mensagem_carregamento_dados(filtros_cp45)
                 ):
 
                     # ------------------------------------
                     # BASES
                     # ------------------------------------
 
-                    df_curtailment = (
-                        carregar_base_curtailment_cp45(
-                            ano_inicial=filtros_cp45["ano_inicial"],
-                            mes_inicial=filtros_cp45["mes_inicial"],
-                            ano_final=filtros_cp45["ano_final"],
-                            mes_final=filtros_cp45["mes_final"],
-                            hoje=hoje,
-                        )
-                    )
-
-                    df_pld, _ = (
-                        carregar_pld_cp45_aplicacao()
-                    )
-
-                    df_pld_aberto = (
-                        preparar_pld_aberto_cp45_aplicacao(
-                            df_pld
-                        )
-                    )
-
-                    lista_evt = []
-
-                    for ano in range(
-                        ANO_MINIMO,
-                        ultimo_ano_completo + 1,
-                    ):
-
-                        mes_final = (
-                            ultimo_mes_completo
-                            if ano
-                            == ultimo_ano_completo
-                            else 12
-                        )
-
-                        df_evt_ano, _ = (
-                            carregar_evt_ano_cp45_aplicacao(
-                                ano=ano,
-                                mes_inicial=1,
-                                mes_final=mes_final,
-                            )
-                        )
-
-                        lista_evt.append(
-                            df_evt_ano
-                        )
-
-                    df_evt = pd.concat(
-                        lista_evt,
-                        ignore_index=True,
-                    )
-
-                    df_base_fontes_cp45 = (
-                        montar_base_fontes_cp45_aplicacao(
-                            df_curtailment=(
-                                df_curtailment
-                            ),
-                            df_evt=df_evt,
-                            df_pld_aberto=(
-                                df_pld_aberto
-                            ),
-                        )
-                    )
-
-                    df_ativos_cp45 = (
-                        preparar_ativos_cp45_aplicacao(
-                            df_curtailment
-                        )
-                    )
-
-                    df_ativos_cenarios_cp45 = (
-                        montar_cenarios_cp45_aplicacao(
-                            df_base_fontes_cp45,
-                            df_ativos_cp45,
-                        )["ativos"]
+                    df_pld, _ = carregar_pld_cp45_aplicacao(estado_dados(PASTA_PLD, "*.csv"))
+                    df_pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
+                    df_ativos_cenarios_cp45 = preparar_cp45_mensal(
+                        filtros_cp45["ano_inicial"],
+                        filtros_cp45["mes_inicial"],
+                        filtros_cp45["ano_final"],
+                        filtros_cp45["mes_final"],
+                        df_pld_aberto,
                     )
 
                     st.session_state[
@@ -7210,7 +7190,10 @@ def renderizar_pagina_cp45(
                 "processar_cp45"
             ] = False
 
-            status_cp45.empty()
+        except DadosEVTIndisponiveis as erro:
+            st.session_state["processar_cp45"] = False
+            st.error(str(erro))
+            return
 
         except Exception as erro:
 
@@ -7223,17 +7206,6 @@ def renderizar_pagina_cp45(
             )
 
             return
-    # ========================================================
-    # CABEÇALHO
-    # ========================================================
-    st.html(
-        """
-        <div class="cabecalho-cp45">
-            <h1>CP45</h1>
-        </div>
-        """
-    )
-
     # ========================================================
     # RESULTADOS
     # ========================================================
@@ -7262,6 +7234,17 @@ def renderizar_pagina_cp45(
             "Nenhuma usina encontrada para o período selecionado."
         )
         return
+
+    inicio_cp45 = formatar_competencia(ano=filtros_cp45["ano_inicial"], mes=filtros_cp45["mes_inicial"])
+    fim_cp45 = formatar_competencia(ano=filtros_cp45["ano_final"], mes=filtros_cp45["mes_final"])
+    quantidade_cp45 = f"{len(df_ativos_cenarios_cp45):,}".replace(",", ".")
+    status_cp45.html(
+        '<div class="resumo-subsistemas-filtros">'
+        '<span class="resumo-subsistemas-indicador">●</span><span>'
+        f'Foram processados <strong>{quantidade_cp45} registros horários por ativo</strong> '
+        f'no período de <strong>{inicio_cp45}</strong> a <strong>{fim_cp45}</strong> '
+        'para a análise de cenários da CP45.</span></div>'
+    )
     # ========================================================
     # SELETOR DE ESCOPO
     # ========================================================
@@ -7373,6 +7356,7 @@ def renderizar_pagina_cp45(
             "indicadores"
         ]
     )
+    exibir_cobertura_solar(filtros_cp45, cp45=True, fonte_resultado=indicadores["fonte"])
 
     resumo_cenarios = (
         analise_cp45[
@@ -7523,25 +7507,44 @@ def renderizar_pagina_cp45(
     # GRÁFICOS
     # ========================================================
 
-    with st.container(border=True, key="card_comparacao_cp45"):
-        (coluna_titulo,coluna_metrica) = st.columns([2.5, 1.2],vertical_alignment="center")
+    inicio_graficos = f"{filtros_cp45['ano_inicial']}-{filtros_cp45['mes_inicial']:02d}"
+    fim_graficos = f"{filtros_cp45['ano_final']}-{filtros_cp45['mes_final']:02d}"
+    periodo_graficos = f"{inicio_graficos} a {fim_graficos}"
+    slug_graficos = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
+    slug_graficos = re.sub(r"[^a-zA-Z0-9]+", "_", slug_graficos).strip("_")[:90].lower()
 
-        with coluna_titulo:
-            st.html(
-                """
-                <div class="titulo-card-grafico">
-                    Comparação dos cenários
-                </div>
-                """
-            )
-        with coluna_metrica:
-            metrica_cp45 = st.segmented_control(
-                "Métrica",
-                options=["Curtailment (GWh)","Corte (%)"],
-                default="Curtailment (GWh)",
-                key="cp45_metrica_comparacao",
-                label_visibility="collapsed",
-                selection_mode="single",
+    def botao_excel_grafico(resumo, nome, chave, metrica, codigo=None):
+        st.download_button(
+            "Baixar",
+            data=gerar_excel_grafico_cp45(
+                resumo, escopo=escopo_cp45, selecao=selecao_cp45, periodo=periodo_graficos,
+                metrica=metrica, codigo_cenario=codigo,
+            ),
+            file_name=(
+                f"SINmulator_CP45_{chave}_{slug_graficos}_{inicio_graficos}_{fim_graficos}"
+                f"{'_' + codigo if codigo else ''}.xlsx"
+            ),
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            help=f"Baixar dados e premissas de {nome}",
+            on_click="ignore", key=f"cp45_baixar_{chave}",
+        )
+
+    with st.container(border=True, key="card_comparacao_cp45"):
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            st.html('<div class="titulo-card-grafico">Comparação dos cenários</div>', width="content")
+            with st.container(horizontal=True, width="content", vertical_alignment="center", gap="small", wrap=False):
+                metrica_cp45 = st.segmented_control(
+                    "Métrica",
+                    options=["Curtailment (GWh)","Corte (%)"],
+                    default="Curtailment (GWh)",
+                    key="cp45_metrica_comparacao",
+                    label_visibility="collapsed",
+                    selection_mode="single",
+                )
+                download_comparacao = st.container(key="download_cp45_comparacao", width="content")
+        with download_comparacao:
+            botao_excel_grafico(
+                resumo_cenarios, "Comparação dos cenários", "comparacao", metrica_cp45 or "Corte (%)",
             )
         if metrica_cp45 == "Curtailment (GWh)":
             fig = (grafico_curtailment_cenarios_cp45(resumo_cenarios))
@@ -7551,14 +7554,10 @@ def renderizar_pagina_cp45(
         st.plotly_chart(fig,width="stretch",config={"displayModeBar": False})
 
     with st.container(border=True, key="card_mensal_cp45"):
-        st.html(
-            """
-            <div class="titulo-card-grafico">
-                Evolução mensal
-            </div>
-            """
-        )
-        
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            st.html('<div class="titulo-card-grafico">Evolução mensal</div>', width="content")
+            download_mensal = st.container(key="download_cp45_mensal", width="content")
+
         (coluna_cenario,coluna_rateio_mensal) = st.columns([3, 1.3])
         with coluna_cenario:
             cenario_base = st.selectbox(
@@ -7613,6 +7612,8 @@ def renderizar_pagina_cp45(
                 if tipo_rateio_mensal == "Nacional"
                 else "4B"
             )
+        with download_mensal:
+            botao_excel_grafico(resumo_mensal, "Evolução mensal", "evolucao_mensal", "Curtailment (GWh)", codigo_cenario)
         fig_mensal = (grafico_mensal_cenario_cp45(resumo_mensal,codigo_cenario))
         st.plotly_chart(fig_mensal,width="stretch",config={"displayModeBar": False})
 
@@ -7645,8 +7646,8 @@ def renderizar_pagina_cp45(
                     "cenario": "Cenário",
                     "curtailment_gwh": "Curtailment (GWh)",
                     "corte_pct": "Corte (%)",
-                    "diferenca_atual_gwh": "Diferença vs. atual (GWh)",
-                    "diferenca_atual_pp": "Diferença vs. atual (p.p.)",
+                    "diferenca_atual_gwh": "Curtailment vs. Atual (GWh)",
+                    "diferenca_atual_pp": "Taxa de corte vs. Atual (p.p.)",
                 }
             )
         )
@@ -7655,8 +7656,8 @@ def renderizar_pagina_cp45(
                 {
                     "Curtailment (GWh)": "{:,.2f}",
                     "Corte (%)": "{:,.2f}",
-                    "Diferença vs. atual (GWh)": "{:,.2f}",
-                    "Diferença vs. atual (p.p.)": "{:,.2f}",
+                    "Curtailment vs. Atual (GWh)": "{:,.2f}",
+                    "Taxa de corte vs. Atual (p.p.)": "{:,.2f}",
                 },
                 decimal=",",
                 thousands=".",
@@ -7668,28 +7669,78 @@ def renderizar_pagina_cp45(
             hide_index=True,
             width="stretch",
         )
-    # ====================================================
-    # CARD PREMISSAS
-    # ====================================================
-    with st.container(key="informacoes_cp45"):
-        with st.expander("Premissas da análise",expanded=False):
-            st.write(
-                """
-            • Atual: Curtailment observado pelo ONS.
-            
-            • Cenário 1: EVT nos conjuntos vertendo.
-            
-            • Cenário 2: EVT no parque hidráulico completo.
-            
-            • Cenário 3: Rateio apenas entre EOL e UFV.
-            
-            • Cenário 4: Rateio por fonte.
-            
-            • Rateio Nacional: Rateio proporcional considerando todo o SIN.
-            
-            • Rateio condicionado ao PLD: Rateio ajustado pelo descolamento de PLD entre submercados.
-            """
+        st.caption(
+            "**Curtailment vs. Atual (GWh)** mostra a diferença no volume de energia cortada. "
+            "**Taxa de corte vs. Atual (p.p.)** mostra a diferença na taxa de corte, em pontos percentuais. "
+            "Em ambos os casos, o valor é o do cenário da linha menos o do cenário Atual."
+        )
+    with st.container(border=True, key="card_exportacao_cp45"):
+        texto_exportacao, acao_exportacao = st.columns([4, 1.4], vertical_alignment="center")
+        with texto_exportacao:
+            st.html(
+                '<div class="cabecalho-exportacao-subsistemas">'
+                '<div class="titulo-card-grafico">Exportação horária por cenário</div>'
+                '<div class="subtitulo-exportacao-subsistemas">'
+                'Uma linha por ativo, fonte, subsistema e hora. O Excel reúne os cenários '
+                'lado a lado e inclui a aba Premissas.</div></div>'
             )
+            st.caption(f"{escopo_cp45}: {selecao_cp45}. Respeita o período aplicado.")
+
+        periodo_exportacao = (
+            filtros_cp45["ano_inicial"], filtros_cp45["mes_inicial"],
+            filtros_cp45["ano_final"], filtros_cp45["mes_final"],
+        )
+        selecao = selecao_cp45 if escopo_cp45 == "Usina" else mapa_fontes[selecao_cp45]
+        if len(df_ativos_cenarios_cp45) > LIMITE_LINHAS_CP45:
+            chave = "ativo" if escopo_cp45 == "Usina" else "fonte"
+            mascara = df_ativos_cenarios_cp45[chave].astype("string").str.strip().eq(selecao)
+            if mascara.sum() > LIMITE_LINHAS_CP45:
+                meses = sorted(
+                    df_ativos_cenarios_cp45.loc[mascara, "din_instante"].dt.to_period("M").unique()
+                )
+                with texto_exportacao:
+                    st.caption(
+                        "O recorte completo excede o limite de uma aba do Excel. "
+                        "Escolha um mês para exportar, sem alterar os filtros do painel."
+                    )
+                    mes_excel = st.selectbox(
+                        "Mês para exportar", meses,
+                        format_func=lambda mes: mes.strftime("%m/%Y"),
+                        key="cp45_mes_exportacao",
+                    )
+                periodo_exportacao = (mes_excel.year, mes_excel.month) * 2
+
+        with acao_exportacao, st.container(
+            horizontal=True, wrap=False, horizontal_alignment="right",
+            vertical_alignment="center", gap="small",
+        ):
+            if st.button("Preparar Excel", key="cp45_preparar_excel"):
+                try:
+                    with texto_exportacao, st.spinner("Preparando o Excel da CP45..."):
+                        df_pld, _ = carregar_pld_cp45_aplicacao(estado_dados(PASTA_PLD, "*.csv"))
+                        pld_aberto = preparar_pld_aberto_cp45_aplicacao(df_pld)
+                        from src.analise_cp45 import filtrar_base_cp45, filtrar_base_fonte_cp45
+
+                        filtro = filtrar_base_cp45 if escopo_cp45 == "Usina" else filtrar_base_fonte_cp45
+                        base_horaria = filtro(df_ativos_cenarios_cp45, *periodo_exportacao, selecao)
+                        arquivo = gerar_excel_horario_cp45(base_horaria, pld_aberto)
+                except (ValueError, TypeError, KeyError, OSError) as erro:
+                    with texto_exportacao:
+                        st.warning("Não foi possível preparar o Excel da CP45.")
+                        st.caption(str(erro))
+                else:
+                    recorte = unicodedata.normalize("NFKD", selecao_cp45).encode("ascii", "ignore").decode()
+                    recorte = re.sub(r"[^a-zA-Z0-9]+", "_", recorte).strip("_")[:90].lower()
+                    ano_i, mes_i, ano_f, mes_f = periodo_exportacao
+                    with st.container(key="download_cp45", width="content"):
+                        st.download_button(
+                            "Baixar", data=arquivo,
+                            file_name=(f"SINmulator_CP45_{escopo_cp45.lower()}_{recorte}_"
+                                       f"{ano_i}-{mes_i:02d}_{ano_f}-{mes_f:02d}.xlsx"),
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            help="Baixar os resultados horários da CP45 e as premissas",
+                            on_click="ignore", key="cp45_baixar_excel",
+                        )
 
 @st.cache_data(show_spinner=False)
 def calcular_kpis_subsistemas_aplicacao(
@@ -7703,7 +7754,7 @@ def calcular_kpis_subsistemas_aplicacao(
 
 # FUNÇÕES COM CACHE - ATIVOS ELERA
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def calcular_kpis_ativos_elera_aplicacao(
     df_curtailment,
 ):
@@ -7713,7 +7764,7 @@ def calcular_kpis_ativos_elera_aplicacao(
 
     return calcular_kpis_ativos_elera(df_curtailment)
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_curtailment_mensal_elera_aplicacao(
     df_curtailment,
 ):
@@ -7724,7 +7775,7 @@ def preparar_curtailment_mensal_elera_aplicacao(
     return preparar_curtailment_mensal_ativos_elera(df_curtailment)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_participacao_curtailment_elera_aplicacao(
     df_curtailment,
 ):
@@ -7734,7 +7785,7 @@ def preparar_participacao_curtailment_elera_aplicacao(
 
     return preparar_participacao_curtailment_ativos_elera(df_curtailment)
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_geracao_mensal_elera_aplicacao(
     df_curtailment,
 ):
@@ -7744,7 +7795,7 @@ def preparar_geracao_mensal_elera_aplicacao(
 
     return preparar_geracao_esperada_mensal_ativos_elera(df_curtailment)
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_participacao_geracao_elera_aplicacao(
     df_curtailment,
 ):
@@ -7754,14 +7805,27 @@ def preparar_participacao_geracao_elera_aplicacao(
 
     return preparar_participacao_geracao_ativos_elera(df_curtailment)
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_analise_individual_elera_aplicacao(
     df_curtailment,
     ativo_selecionado,
 ):
     return preparar_analise_individual_ativo_elera(df=df_curtailment, ativo_selecionado=ativo_selecionado)
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner="Carregando dados para a exportação...", max_entries=2)
+def carregar_fontes_exportacao_elera(ano_i, mes_i, ano_f, mes_f, fontes, estado_snapshot):
+    """Carrega apenas fontes do Excel ausentes no painel, preservando o período aplicado."""
+    fim = pd.Period(year=ano_f, month=mes_f, freq="M")
+    inicio = pd.Period(year=ano_i, month=mes_i, freq="M")
+    for fonte in fontes:
+        primeiro = max(inicio, pd.Period("2024-04", freq="M")) if fonte == "UFV" else inicio
+        meses_disponiveis = cobertura_fonte_cache(fonte, estados_fonte(fonte))
+        if not set(pd.period_range(primeiro, fim, freq="M")).issubset(meses_disponiveis):
+            raise ValueError(f"Faltam meses completos de {fonte} para o período aplicado.")
+    return carregar_portfolio_mensal(ano_i, mes_i, ano_f, mes_f, fontes)
+
+
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_exportacao_detalhada_elera_aplicacao(df_curtailment,recorte_selecionado,granularidade):
     """
     Prepara a base detalhada para exportação.
@@ -7771,28 +7835,8 @@ def preparar_exportacao_detalhada_elera_aplicacao(df_curtailment,recorte_selecio
     
 # FUNCOES COM CACHE: BASES DE PLD DA CP45
 
-@st.cache_resource(show_spinner=False)
-def carregar_base_curtailment_cp45(
-    ano_inicial,
-    mes_inicial,
-    ano_final,
-    mes_final,
-    hoje,
-):
-    dados_pipeline = executar_pipeline_aplicacao(
-        ano_inicial=ano_inicial,
-        mes_inicial=mes_inicial,
-        ano_final=ano_final,
-        mes_final=mes_final,
-        fontes=("EOL", "UFV"),
-        data_referencia=hoje,
-        timeout=TIMEOUT_PIPELINE,
-    )
-
-    return dados_pipeline["df_curtailment"]
-
 @st.cache_data(show_spinner=False)
-def carregar_pld_cp45_aplicacao():
+def carregar_pld_cp45_aplicacao(estado):
     """
     Carrega e trata os arquivos anuais de PLD
     armazenados no repositório.
@@ -7823,92 +7867,15 @@ def preparar_pld_aberto_cp45_aplicacao(
 @st.cache_data(show_spinner=False)
 def preparar_resumo_subsistemas_aplicacao(
     df_curtailment,
+    perfil_subsistemas,
 ):
     """
     Prepara a tabela de resumo da página Subsistemas.
     """
 
-    return preparar_resumo_subsistemas(df_curtailment)
+    return preparar_resumo_subsistemas(df_curtailment, perfil=perfil_subsistemas)
 # ============================================================
-# CACHE: ENERGIA VERTIDA TURBINÁVEL
 # ============================================================
-
-@st.cache_data(show_spinner=False,ttl=3600)
-def carregar_evt_ano_cp45_aplicacao(
-    ano,
-    mes_inicial,
-    mes_final,
-):
-    """
-    Carrega um intervalo mensal da base EVT para um ano.
-    """
-
-    df_evt, relatorio_evt = (
-        carregar_periodo_evt(
-            ano=int(
-                ano
-            ),
-            mes_inicial=int(
-                mes_inicial
-            ),
-            mes_final=int(
-                mes_final
-            ),
-        )
-    )
-
-    return (df_evt,relatorio_evt)
-
-# ============================================================
-# CACHE: PREPARAÇÃO HORÁRIA DA CP45
-# ============================================================
-
-@st.cache_data(show_spinner=False)
-def montar_base_fontes_cp45_aplicacao(
-    df_curtailment,
-    df_evt,
-    df_pld_aberto,
-):
-    """
-    Monta a base horária por fonte e subsistema.
-    """
-
-    return montar_base_fontes_cp45(
-        df_curtailment=(
-            df_curtailment
-        ),
-        df_evt=df_evt,
-        df_pld_aberto=(
-            df_pld_aberto
-        ),
-    )
-
-@st.cache_data(show_spinner=False)
-def preparar_ativos_cp45_aplicacao(
-    df_curtailment,
-):
-    """
-    Prepara todos os ativos EOL e UFV em
-    granularidade horária.
-    """
-
-    return preparar_ativos_horarios_cp45(df_curtailment=(df_curtailment))
-
-# ============================================================
-# CACHE: CENÁRIOS DA CP45
-# ============================================================
-
-@st.cache_data(show_spinner=False)
-def montar_cenarios_cp45_aplicacao(
-    df_base_fontes_cp45,
-    df_ativos_cp45,
-):
-    """
-    Calcula as taxas dos cenários e aplica os
-    resultados aos ativos.
-    """
-
-    return montar_base_cenarios_cp45(df_base_fontes_cp45=(df_base_fontes_cp45),df_ativos_cp45=(df_ativos_cp45))
 
 # ============================================================
 # CACHE: OPÇÕES DOS FILTROS DA CP45
@@ -7927,7 +7894,7 @@ def obter_opcoes_cp45_aplicacao(
 # CACHE: ANÁLISE INDIVIDUAL DA CP45
 # ============================================================
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_analise_cp45_aplicacao(
     df_ativos_cenarios_cp45,
     ano_inicial,
@@ -7941,7 +7908,7 @@ def preparar_analise_cp45_aplicacao(
     resultados mensais da usina selecionada.
     """
 
-    return preparar_analise_individual_cp45(
+    resultado = preparar_analise_individual_cp45(
         df=(
             df_ativos_cenarios_cp45
         ),
@@ -7961,12 +7928,14 @@ def preparar_analise_cp45_aplicacao(
             usina_selecionada
         ).strip(),
     )
+    resultado.pop("base_horaria", None)
+    return resultado
 
 # ============================================================
 # CACHE: ANÁLISE POR FONTE DA CP45
 # ============================================================
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
 def preparar_analise_fonte_cp45_aplicacao(
     df_ativos_cenarios_cp45,
     ano_inicial,
@@ -7980,7 +7949,7 @@ def preparar_analise_fonte_cp45_aplicacao(
     resultados mensais da fonte selecionada.
     """
 
-    return preparar_analise_fonte_cp45(
+    resultado = preparar_analise_fonte_cp45(
         df=(
             df_ativos_cenarios_cp45
         ),
@@ -8000,6 +7969,8 @@ def preparar_analise_fonte_cp45_aplicacao(
             fonte_selecionada
         ).strip(),
     )
+    resultado.pop("base_horaria", None)
+    return resultado
 
 @st.cache_data(show_spinner=False)
 def obter_fontes_cp45_aplicacao(
@@ -8159,7 +8130,9 @@ def formatar_percentual(
 # COMPETÊNCIA MAIS RECENTE
 # ============================================================
 
-hoje = date.today()
+from zoneinfo import ZoneInfo
+
+hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 (
     ultimo_ano_completo,
@@ -8194,7 +8167,7 @@ if not CAMINHO_UFS.exists():
 
 pagina_ativa = st.query_params.get("pagina","mapa")
 
-paginas_permitidas = {"mapa","subsistemas","ativos_elera","cp45"}
+paginas_permitidas = {"mapa","subsistemas","ativos_elera","cp45","termicas"}
 
 if pagina_ativa not in paginas_permitidas:
     pagina_ativa = "mapa"
@@ -8227,6 +8200,11 @@ classe_ativos_elera = (
 classe_cp45 = (
     "sin-navbar-item sin-navbar-item-ativo"
     if pagina_ativa == "cp45"
+    else "sin-navbar-item"
+)
+classe_termicas = (
+    "sin-navbar-item sin-navbar-item-ativo"
+    if pagina_ativa == "termicas"
     else "sin-navbar-item"
 )
 logo_elera_base64 = carregar_imagem_base64(CAMINHO_LOGO_ELERA)
@@ -8307,12 +8285,78 @@ html_navbar = (
     '<span>CP45</span>'
     '</a>'
 
+    f'<a class="{classe_termicas}" href="?pagina=termicas" target="_self">'
+    '<span class="sin-navbar-item-icone" aria-hidden="true">♨</span>'
+    '<span>Térmicas</span>'
+    '</a>'
+
     '</div>'
     '</div>'
 )
 
 st.html(html_navbar)
+st.caption(
+    "Cobertura do histórico: EOL a partir de janeiro/2024; UFV a partir de abril/2024. "
+    "Meses anteriores ao início da fonte não representam geração ou curtailment zero."
+)
 
+
+# Remove resultados de sessões antigas quando uma nova coleta chega ao deploy.
+try:
+    snapshot_atual = identidade_snapshot()
+except (OSError, ValueError) as erro_snapshot:
+    st.error(str(erro_snapshot))
+    st.stop()
+if st.session_state.get("_snapshot_curtailment") != snapshot_atual:
+    for chave in ("dados_pipeline", "periodo_processado", "dados_subsistemas",
+                  "periodo_processado_subsistemas", "dados_ativos_elera",
+                  "periodo_processado_ativos_elera", "df_ativos_cenarios_cp45"):
+        st.session_state.pop(chave, None)
+    st.session_state["_snapshot_curtailment"] = snapshot_atual
+
+# O calendário impede o mês em andamento; a grade real de cada base
+# impede meses ausentes e intervalos com lacunas, inclusive dentro do histórico.
+chave_de_fonte = {
+    "mapa": "opcao_fonte", "subsistemas": "subsistemas_opcao_fonte",
+    "ativos_elera": "ativos_elera_opcao_fonte",
+}
+if pagina_ativa == "cp45":
+    fontes_obrigatorias = ("EOL", "UFV", "EVT", "PLD")
+elif pagina_ativa == "termicas":
+    comparando = st.session_state.get("term_visao") == "Curtailment × térmicas"
+    fontes_comparacao = st.session_state.get("term_compara_fonte", ("EOL", "UFV"))
+    fontes_obrigatorias = ("TERMICAS", *fontes_comparacao) if comparando else ("TERMICAS",)
+else:
+    escolha = st.session_state.get(chave_de_fonte.get(pagina_ativa, "opcao_fonte"))
+    fontes_obrigatorias = OPCOES_FONTES.get(escolha, OPCOES_FONTES[next(iter(OPCOES_FONTES))])
+
+cobertura = {
+    f: cobertura_fonte_cache(f, estado_dados(PASTA_PLD, "*.csv") if f == "PLD" else estados_fonte(f))
+    for f in fontes_obrigatorias
+}
+competencias_disponiveis = competencias_pagina(hoje, fontes_obrigatorias, cobertura)
+if not competencias_disponiveis and pagina_ativa != "termicas":
+    st.info("Não há meses completos disponíveis para esta análise.")
+    if pagina_ativa in chave_de_fonte:
+        st.selectbox("Tipo de fonte", list(OPCOES_FONTES), key=chave_de_fonte[pagina_ativa])
+    st.stop()
+
+# Protege contra períodos aplicados antes de uma revisão/correção do snapshot.
+chaves_filtro = {
+    "mapa": ("periodo_selecionado", "dados_pipeline", "periodo_processado"),
+    "subsistemas": ("filtros_subsistemas", "dados_subsistemas", "periodo_processado_subsistemas"),
+    "ativos_elera": ("filtros_ativos_elera", "dados_ativos_elera", "periodo_processado_ativos_elera"),
+    "cp45": ("filtros_cp45", "df_ativos_cenarios_cp45"),
+}
+chaves = chaves_filtro.get(pagina_ativa, ())
+if chaves and (aplicado := st.session_state.get(chaves[0])) is not None:
+    try:
+        inicio = pd.Period(year=aplicado["ano_inicial"], month=aplicado["mes_inicial"], freq="M")
+        fim = pd.Period(year=aplicado["ano_final"], month=aplicado["mes_final"], freq="M")
+        validar_intervalo(competencias_disponiveis, inicio, fim)
+    except (KeyError, ValueError, TypeError):
+        for chave in chaves:
+            st.session_state.pop(chave, None)
 
 # ============================================================
 # CONTEÚDO DA ABA SUBSISTEMAS
@@ -8324,6 +8368,7 @@ if pagina_ativa == "subsistemas":
         ultimo_mes_completo=(ultimo_mes_completo),
     )
 
+    exibir_premissas_pagina("subsistemas")
     st.stop()
 # ============================================================
 # CONTEÚDO DA ABA ATIVOS ELERA
@@ -8335,6 +8380,7 @@ if pagina_ativa == "ativos_elera":
         ultimo_mes_completo=(ultimo_mes_completo)
     )
 
+    exibir_premissas_pagina("ativos_elera")
     st.stop()
 # ============================================================
 # CONTEÚDO DA ABA CP45
@@ -8346,16 +8392,20 @@ if pagina_ativa == "cp45":
         ultimo_mes_completo=ultimo_mes_completo,
     )
 
+    exibir_premissas_pagina("cp45")
+    st.stop()
+# ============================================================
+# CONTEÚDO DA ABA TÉRMICAS
+# ============================================================
+if pagina_ativa == "termicas":
+    from src.pagina_termicas import renderizar_pagina_termicas
+
+    renderizar_pagina_termicas(competencias_disponiveis, snapshot_atual)
     st.stop()
 # ============================================================
 # FILTROS SUSPENSOS DO MAPA
 # ============================================================
-anos_disponiveis = list(
-    range(
-        ANO_MINIMO,
-        ultimo_ano_completo + 1,
-    )
-)
+anos_disponiveis = obter_anos_disponiveis()
 
 with st.container(
     border=True,
@@ -8490,6 +8540,8 @@ if carregar_periodo:
             ),
         )
 
+        st.session_state.pop("dados_pipeline", None)
+        st.session_state.pop("periodo_processado", None)
         st.session_state[
             "periodo_selecionado"
         ] = {
@@ -8512,7 +8564,7 @@ if carregar_periodo:
             str(erro)
         )
 
-        if "periodo_selecionado" in st.session_state:
+        if "periodo_processado" in st.session_state:
             st.info(
                 "O período anterior continuará ativo até que "
                 "uma nova seleção válida seja aplicada."
@@ -8526,6 +8578,8 @@ if carregar_periodo:
 periodo_selecionado = st.session_state.get(
     "periodo_selecionado"
 )
+if periodo_selecionado is not None and not exibir_cobertura_solar(periodo_selecionado):
+    st.session_state["processar_periodo"] = False
 
 # ============================================================
 # EXECUÇÃO DO PIPELINE
@@ -8539,36 +8593,14 @@ if (
     )
 ):
     try:
-        competencia_inicial = formatar_competencia(
-            ano=periodo_selecionado[
-                "ano_inicial"
-            ],
-            mes=periodo_selecionado[
-                "mes_inicial"
-            ],
-        )
-        
-        competencia_final = formatar_competencia(
-            ano=periodo_selecionado[
-                "ano_final"
-            ],
-            mes=periodo_selecionado[
-                "mes_final"
-            ],
-        )
+        mensagem_processamento = mensagem_carregamento_dados(periodo_selecionado)
 
-        mensagem_processamento = (
-            "Coletando e processando os dados do período "
-            f"{competencia_inicial} a {competencia_final}. "
-            "A primeira execução pode levar alguns minutos."
-        )
-        
         with status_processamento.container():
             with st.spinner(
                 mensagem_processamento
             ):
                 dados_pipeline = (
-                    executar_pipeline_aplicacao(
+                    executar_mapa_aplicacao(
                         ano_inicial=(
                             periodo_selecionado[
                                 "ano_inicial"
@@ -8724,6 +8756,7 @@ with st.container(
             relatorio_mapa,
         ) = criar_mapa_inicial(
             gdf_ufs=gdf_ufs,
+            subestacoes_mapa=carregar_subestacoes_mapa_inicial(),
         )
 
     else:
@@ -8756,6 +8789,7 @@ with st.container(
                 relatorio_mapa,
             ) = criar_mapa_inicial(
                 gdf_ufs=gdf_ufs,
+                subestacoes_mapa=carregar_subestacoes_mapa_inicial(),
             )
 
     html_mapa = (
@@ -8771,27 +8805,14 @@ with st.container(
     )
 
 # ============================================================
-# REGRAS DAS BASES
+# PREMISSAS DO MAPA
 # ============================================================
+competencia_fator_mapa = None
+if dados_pipeline is not None:
+    base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
+    mes_fcap = base_fcap.get("mes_fator_capacidade")
+    ano_fcap = base_fcap.get("ano_fator_capacidade")
+    if mes_fcap and ano_fcap:
+        competencia_fator_mapa = f"{mes_fcap:02d}/{ano_fcap}"
 
-with st.container(
-    key="informacoes_bases",
-):
-    with st.expander(
-        "Critérios de atualização",
-        expanded=False,
-    ):
-        if dados_pipeline is not None:
-            base_fcap = dados_pipeline["relatorios"].get("bases_auxiliares", {})
-            mes_fcap = base_fcap.get("mes_fator_capacidade")
-            ano_fcap = base_fcap.get("ano_fator_capacidade")
-            if mes_fcap and ano_fcap:
-                st.caption(f"Fator de capacidade em uso: {mes_fcap:02d}/{ano_fcap}.")
-        st.markdown(
-            """
-            - **Geração e curtailment:** período selecionado nos filtros.
-            - **Fator de capacidade:** último mês validado na rotina mensal.
-            - **Subestações e linhas de transmissão:** cadastros
-              mais recentes disponibilizados pelo ONS.
-            """
-        )
+exibir_premissas_pagina("mapa", competencia_fator=competencia_fator_mapa)

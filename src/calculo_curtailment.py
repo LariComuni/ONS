@@ -94,6 +94,7 @@ def converter_colunas_numericas(df):
 
     for coluna in COLUNAS_NUMERICAS:
         if pd.api.types.is_numeric_dtype(df[coluna]):
+            df[coluna] = df[coluna].astype(float)
             continue
 
         valores = (
@@ -106,7 +107,7 @@ def converter_colunas_numericas(df):
         df[coluna] = pd.to_numeric(
             valores,
             errors="coerce",
-        )
+        ).astype(float)
 
     return df
 
@@ -161,11 +162,13 @@ def calcular_curtailment(df, fonte=None):
         - df["val_geracao"]
     )
 
-    # Mínimo entre disponibilidade e geração de referência.
-    referencia_base = np.minimum(
-        df["val_disponibilidade"],
-        df["val_geracaoreferencia"],
-    )
+    # Equivalente ao min(disponibilidade, referência) do Colab, na mesma ordem:
+    # a referência só substitui a disponibilidade se for estritamente menor.
+    # Com referência nula, mantém a disponibilidade; com disponibilidade nula,
+    # a referência base continua nula.
+    disponibilidade = df["val_disponibilidade"]
+    referencia = df["val_geracaoreferencia"]
+    referencia_base = disponibilidade.where(~referencia.lt(disponibilidade), referencia)
 
     # Identifica diferenças relevantes.
     diferenca_relevante = (

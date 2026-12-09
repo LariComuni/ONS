@@ -19,6 +19,8 @@ import pandas as pd
 from branca.element import Element, JavascriptLink
 from folium.plugins import MarkerCluster, Search
 
+from src.subestacoes_mapa import adicionar_subestacoes
+
 
 CENTRO_MAPA_BRASIL = [
     -15.0,
@@ -679,7 +681,7 @@ def adicionar_busca(
     gdf_busca,
 ):
     """
-    Adiciona um índice GeoJSON invisível e uma barra
+    Adiciona a camada opcional de marcadores e a barra
     de busca para usinas e pontos.
     """
 
@@ -711,7 +713,8 @@ def adicionar_busca(
             labels=True,
             sticky=False,
         ),
-        show=False,
+        show=True,
+        control=True,
     )
 
     camada_busca.add_to(
@@ -741,13 +744,14 @@ def adicionar_busca(
 
 def criar_mapa_inicial(
     gdf_ufs,
+    subestacoes_mapa=None,
 ):
     """
     Cria o mapa apresentado antes da execução do pipeline.
 
-    O mapa inicial contém a camada-base e os limites das UFs,
-    sem usinas, pontos de conexão, linhas de transmissão,
-    busca ou painel de gráficos.
+    O mapa inicial contém a camada-base, os limites das UFs e,
+    quando disponível, a camada cadastral de subestações com busca,
+    sem o painel de gráficos.
 
     Parâmetros
     ----------
@@ -810,6 +814,9 @@ def criar_mapa_inicial(
         gdf_ufs=gdf_ufs,
     )
 
+    if adicionar_subestacoes(mapa, subestacoes_mapa) is not None:
+        folium.LayerControl(collapsed=False, position="topright").add_to(mapa)
+
     relatorio = {
         "tipo_mapa": "inicial",
         "ufs": len(
@@ -844,6 +851,7 @@ def criar_mapa_basico(
     gdf_pontos,
     gdf_linhas_desenhaveis,
     gdf_busca,
+    subestacoes_mapa=None,
 ):
     """
     Cria o mapa interativo básico de curtailment.
@@ -852,8 +860,8 @@ def criar_mapa_basico(
     adiciona as UFs, usinas, pontos de conexão, linhas de
     transmissão, índice de busca e controle de camadas.
 
-    As UFs, usinas e linhas começam visíveis. Os pontos de
-    conexão e o índice de busca começam desativados.
+    Apenas os limites das UFs começam visíveis sobre o mapa-base.
+    O usuário pode ativar as demais camadas no controle.
 
     Parâmetros
     ----------
@@ -971,6 +979,8 @@ def criar_mapa_basico(
         mapa=mapa,
         gdf_busca=gdf_busca,
     )
+
+    adicionar_subestacoes(mapa, subestacoes_mapa)
 
     folium.LayerControl(
         collapsed=False,
@@ -3050,6 +3060,17 @@ def adicionar_graficos_series_painel(
                 `;
             }
 
+            let identificacaoCapacidade = "";
+            if (tipo === "Usina") {
+                const capacidade = item.capacidade_instalada_mw;
+                const valor = Number.isFinite(capacidade)
+                    ? formatarNumero(capacidade, 3) + " MW"
+                    : "Não disponível";
+                identificacaoCapacidade = `
+                    <p><strong>Capacidade instalada:</strong> ${valor}</p>
+                `;
+            }
+
             const possuiDecomposicao = (
                 item.curt_by_code
                 && Object.keys(
@@ -3087,6 +3108,7 @@ def adicionar_graficos_series_painel(
                         ${escaparHtml(nome)}
                     </h3>
 
+                    ${identificacaoCapacidade}
                     ${identificacaoPonto}
                 </div>
 
@@ -3450,6 +3472,7 @@ def criar_mapa_interativo(
     usina_series_map,
     ponto_series_by_latlon,
     tolerancia_selecao=0.0005,
+    subestacoes_mapa=None,
 ):
     """
     Cria o mapa completo com painel, busca, indicadores
@@ -3501,6 +3524,7 @@ def criar_mapa_interativo(
             gdf_linhas_desenhaveis
         ),
         gdf_busca=gdf_busca,
+        subestacoes_mapa=subestacoes_mapa,
     )
 
     adicionar_estrutura_painel(
