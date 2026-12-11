@@ -7570,7 +7570,11 @@ def renderizar_pagina_cp45(
         st.html(
             '<style>'
             '.st-key-cp45_comparacao_linha{width:min(1500px,calc(100vw - 3rem));margin:0 auto 1rem}'
-            '.st-key-cp45_comparacao_linha .st-key-card_comparacao_cp45{width:100%;margin:0}'
+            '.st-key-cp45_comparacao_linha .st-key-card_comparacao_cp45{width:100%;margin:0;flex:1 0 auto}'
+            '.st-key-cp45_comparacao_linha [data-testid="stLayoutWrapper"]:has(> .st-key-card_comparacao_cp45),'
+            '.st-key-cp45_comparacao_linha :is([data-testid="stElementContainer"],[data-testid="stHtml"]):has(.cp45-legenda-cenarios)'
+            '{display:flex;flex:1 0 auto;flex-direction:column}'
+            '.cp45-legenda-cenarios{flex:1 0 auto}'
             '.cp45-legenda-cenarios{padding:.8rem .95rem;background:#fff;'
             'border:1px solid #e2e8f0;border-radius:13px;color:#0f2948;'
             'box-shadow:0 6px 18px rgba(15,42,70,.08);font-size:.84rem;line-height:1.45}'
