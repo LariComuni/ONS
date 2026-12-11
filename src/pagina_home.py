@@ -34,6 +34,7 @@ ESTILO = """<style>
 .sin-home-intro { margin: 1rem 0 1.35rem; }
 .sin-home-intro p { max-width: 92ch; }
 .sin-home-comecar { margin-bottom: 0; }
+.sin-home-credito { margin: 0.9rem 0 0; color: #475569; font-size: 0.78rem; line-height: 1.5; }
 .sin-home-grade {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -87,5 +88,7 @@ def renderizar_pagina_home():
         '<p>Abra uma aba, selecione o período e a fonte, quando disponível, e clique em '
         '<strong>Aplicar</strong>. Os filtros oferecem apenas meses completos para as bases '
         'necessárias à análise. Consulte as premissas no fim de cada aba.</p>'
-        '</div></section>'
+        '</div>'
+        '<footer class="sin-home-credito">Agradecimento a Eric Scromovas Salge pelo desenvolvimento dos códigos iniciais do SINmulator, especialmente o da aba Mapa.</footer>'
+        '</section>'
     )
