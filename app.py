@@ -8165,12 +8165,12 @@ if not CAMINHO_UFS.exists():
 # NAVEGAÇÃO
 # ============================================================
 
-pagina_ativa = st.query_params.get("pagina","mapa")
+pagina_ativa = st.query_params.get("pagina", "home")
 
-paginas_permitidas = {"mapa","subsistemas","ativos_elera","cp45","termicas"}
+paginas_permitidas = {"home", "mapa", "subsistemas", "ativos_elera", "cp45", "termicas"}
 
 if pagina_ativa not in paginas_permitidas:
-    pagina_ativa = "mapa"
+    pagina_ativa = "home"
 
 
 # ============================================================
@@ -8251,6 +8251,12 @@ html_navbar = (
     '</div>'
 
     '<div class="sin-navbar-menu">'
+    '<a class="sin-navbar-item'
+    + (' sin-navbar-item-ativo' if pagina_ativa == 'home' else '')
+    + '" href="?pagina=home" target="_self"'
+    + (' aria-current="page"' if pagina_ativa == 'home' else '')
+    + '><span class="sin-navbar-item-icone" aria-hidden="true">&#8962;</span><span>Home</span></a>'
+    +
 
     f'<a class="{classe_mapa}" '
     'href="?pagina=mapa" target="_self">'
@@ -8294,7 +8300,14 @@ html_navbar = (
     '</div>'
 )
 
+st.html('<style>:root { color-scheme: only light; }</style>')
 st.html(html_navbar)
+
+if pagina_ativa == "home":
+    from src.pagina_home import renderizar_pagina_home
+
+    renderizar_pagina_home()
+    st.stop()
 st.caption(
     "Cobertura do histórico: EOL a partir de janeiro/2024; UFV a partir de abril/2024. "
     "Meses anteriores ao início da fonte não representam geração ou curtailment zero."
