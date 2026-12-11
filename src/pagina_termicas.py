@@ -634,7 +634,7 @@ def renderizar_pagina_termicas(competencias, snapshot):
             anos = sorted({m.year for m in meses_comuns})
             ai = a.selectbox("Ano inicial", anos, index=len(anos)-1, key=f"term_ano_i_{codigo}_{anos}")
             meses_i = sorted(m.month for m in meses_comuns if m.year == ai)
-            mi = b.selectbox("Mês inicial", meses_i, index=len(meses_i)-1,
+            mi = b.selectbox("Mês inicial", meses_i, index=0,
                              format_func=fmt, key=f"term_mes_i_{codigo}_{ai}_{meses_i}")
             inicio = pd.Period(year=ai, month=mi, freq="M")
             finais = finais_contiguos(meses_comuns, inicio)
