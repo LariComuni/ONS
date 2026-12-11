@@ -1,0 +1,13 @@
+[theme]
+base = "light"
+primaryColor = "#204777"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f2f6"
+textColor = "#0f2948"
+
+# A mesma paleta vale nas sessões que escolhem o tema escuro.
+[theme.dark]
+primaryColor = "#204777"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f2f6"
+textColor = "#0f2948"
