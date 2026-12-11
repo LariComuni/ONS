@@ -7529,7 +7529,9 @@ def renderizar_pagina_cp45(
             on_click="ignore", key=f"cp45_baixar_{chave}",
         )
 
-    with st.container(border=True, key="card_comparacao_cp45"):
+    linha_comparacao = st.container(key="cp45_comparacao_linha")
+    coluna_grafico, coluna_legenda = linha_comparacao.columns([2.45, 1.4], gap="medium")
+    with coluna_grafico, st.container(border=True, key="card_comparacao_cp45"):
         with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             st.html('<div class="titulo-card-grafico">Comparação dos cenários</div>', width="content")
             with st.container(horizontal=True, width="content", vertical_alignment="center", gap="small", wrap=False):
@@ -7551,7 +7553,42 @@ def renderizar_pagina_cp45(
         else:
             fig = (grafico_corte_cenarios_cp45(resumo_cenarios))
                 
-        st.plotly_chart(fig,width="stretch",config={"displayModeBar": False})
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+    with coluna_legenda:
+        grupos_legenda = (
+            ("1", "EVT nos conjuntos vertendo"),
+            ("2", "EVT com todo o parque hidráulico"),
+            ("3", "Eólica e solar juntas, sem EVT"),
+            ("4", "Eólica e solar separadas, sem EVT"),
+        )
+        linhas_legenda = "".join(
+            f'<li><strong>{grupo}{letra}</strong> · {escopo} · {rateio}</li>'
+            for grupo, escopo in grupos_legenda
+            for letra, rateio in (("A", "Rateio nacional"), ("B", "Rateio condicionado ao PLD"))
+        )
+        st.html(
+            '<style>'
+            '.st-key-cp45_comparacao_linha{width:min(1500px,calc(100vw - 3rem));margin:0 auto 1rem}'
+            '.st-key-cp45_comparacao_linha .st-key-card_comparacao_cp45{width:100%;margin:0;flex:1 0 auto}'
+            '.st-key-cp45_comparacao_linha [data-testid="stLayoutWrapper"]:has(> .st-key-card_comparacao_cp45),'
+            '.st-key-cp45_comparacao_linha :is([data-testid="stElementContainer"],[data-testid="stHtml"]):has(.cp45-legenda-cenarios)'
+            '{display:flex;flex:1 0 auto;flex-direction:column}'
+            '.cp45-legenda-cenarios{flex:1 0 auto}'
+            '.cp45-legenda-cenarios{padding:.8rem .95rem;background:#fff;'
+            'border:1px solid #e2e8f0;border-radius:13px;color:#0f2948;'
+            'box-shadow:0 6px 18px rgba(15,42,70,.08);font-size:.84rem;line-height:1.45}'
+            '.cp45-legenda-cenarios ul{list-style:none;margin:.45rem 0;padding:0}'
+            '.cp45-legenda-cenarios li{padding:.22rem 0}'
+            '.cp45-legenda-cenarios p{font-size:.79rem;margin:.5rem 0 0;color:#475569}'
+            '</style>'
+            '<aside class="cp45-legenda-cenarios" aria-label="Descrição dos cenários">'
+            '<div class="titulo-card-grafico">Descrição dos cenários</div><ul>'
+            '<li><strong>Atual</strong> · Corte ENE observado, sem rateio</li>'
+            f'{linhas_legenda}</ul>'
+            '<p>Nos cenários B, aplica-se a taxa do subsistema quando há descolamento '
+            'horário de PLD; caso contrário, vale a taxa nacional.</p></aside>'
+        )
 
     with st.container(border=True, key="card_mensal_cp45"):
         with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
