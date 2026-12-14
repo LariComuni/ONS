@@ -467,16 +467,16 @@ def exibir_coincidencia_subsistemas(completos):
         base = base.loc[valido]
         nota = (f"<br>Horas excluídas por mérito inválido: {numero(excluidas, 0)}."
                 if excluidas else "")
-        com_corte = base[CORTE].gt(0)
-        total = int(com_corte.sum())
+        com_merito = base[MERITO].gt(0)
+        total = int(com_merito.sum())
         if not total:
             cards.append(card_coincidencia(
-                sistema, "0 h", "Sem horas válidas com corte ENE; percentual não se aplica." + nota))
+                sistema, "0 h", "Sem horas com geração térmica acima da inflexibilidade; percentual não se aplica." + nota))
             continue
-        concomitantes = base.loc[com_corte & base[MERITO].gt(0)]
+        concomitantes = base.loc[com_merito & base[CORTE].gt(0)]
         n = len(concomitantes)
-        horas_corte = "horas válidas com corte ENE" if excluidas else "horas com corte ENE"
-        detalhe = f"{numero(100 * n / total)}% de {numero(total, 0)} {horas_corte}{nota}"
+        detalhe = (f"{numero(100 * n / total)}% de {numero(total, 0)} horas com "
+                   f"geração térmica acima da inflexibilidade{nota}")
         volumes = (
             '<div class="kpi-subsistema-detalhe kpi-termicas-volumes">'
             f'Corte ENE: {numero(concomitantes[CORTE].sum())} MWh<br>'
@@ -575,7 +575,7 @@ def exibir_premissas_termicas():
         st.markdown(
             """
 - **Cobertura:** entram apenas meses completos nas duas bases. Dentro deles, se não houver registro renovável às `:00` no subsistema, assume-se corte zero. Registros inválidos ficam fora da comparação.
-- **Coincidência:** corte ENE positivo na primeira meia hora e geração térmica por mérito acima da inflexibilidade positiva na hora inteira, no mesmo subsistema e horário de Brasília. O percentual usa as horas válidas com corte ENE. Coincidência não implica causalidade.
+- **Coincidência:** corte ENE positivo na primeira meia hora e geração térmica por mérito acima da inflexibilidade positiva na hora inteira, no mesmo subsistema e horário de Brasília. O percentual é a parcela das horas válidas com geração térmica acima da inflexibilidade positiva em que houve corte ENE, considerando todas as horas, das 0h às 23h. Coincidência não implica causalidade.
 - **Unidades:** no Excel, o corte é a potência média do intervalo (MWmed). Para obter MWh, multiplique por 0,5 h para o corte e por 1 h para a geração térmica.
 
 **Campos originais do ONS utilizados**
