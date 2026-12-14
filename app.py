@@ -7587,7 +7587,12 @@ def renderizar_pagina_cp45(
             '<li><strong>Atual</strong> · Corte ENE observado, sem rateio</li>'
             f'{linhas_legenda}</ul>'
             '<p>Nos cenários B, aplica-se a taxa do subsistema quando há descolamento '
-            'horário de PLD; caso contrário, vale a taxa nacional.</p></aside>'
+            'horário de PLD; caso contrário, vale a taxa nacional.</p>'
+            '<p><strong>EVT (Energia Vertida Turbinável):</strong> energia que a hidrelétrica '
+            'poderia gerar com a água vertida que não passou pelas turbinas.</p>'
+            '<p><strong>ENE (Razão Energética):</strong> corte de geração porque o sistema '
+            'não consegue aproveitar toda a energia disponível para atender à demanda naquele momento.</p>'
+            '</aside>'
         )
 
     with st.container(border=True, key="card_mensal_cp45"):
