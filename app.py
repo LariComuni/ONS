@@ -7492,10 +7492,11 @@ def renderizar_pagina_cp45(
         '<span class="kpi-cp45-simbolo">%</span>'
         '</div>'
         '<div class="kpi-cp45-conteudo">'
-        '<div class="kpi-cp45-titulo">Maior redução simulada de curtailment</div>'
+        '<div class="kpi-cp45-titulo">Redução simulada de curtailment</div>'
         '<div class="kpi-cp45-valor">'
         f'{reducao_potencial_cp45}%'
         '</div>'
+        '<div class="kpi-cp45-detalhe">Do cenário Atual ao cenário com menor curtailment</div>'
         '</div>'
         '</div>'
     
