@@ -2685,8 +2685,8 @@ def adicionar_graficos_series_painel(
             };
 
             const ordemCodigos = [
-                "CNF",
                 "ENE",
+                "CNF",
                 "REL",
                 "SEM_CODIGO"
             ];
