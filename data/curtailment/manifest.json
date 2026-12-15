@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-07T22:57:17.469080+00:00",
+  "updated_at": "2026-12-15T06:34:23.351016+00:00",
   "allowed_years": [
     2024,
     2025,
@@ -29,41 +29,10 @@
   ],
   "interval_minutes": 30,
   "requested_months": [
-    "2024-01",
-    "2024-02",
-    "2024-03",
-    "2024-04",
-    "2024-05",
-    "2024-06",
-    "2024-07",
-    "2024-08",
-    "2024-09",
-    "2024-10",
-    "2024-11",
-    "2024-12",
-    "2025-01",
-    "2025-02",
-    "2025-03",
-    "2025-04",
-    "2025-05",
-    "2025-06",
-    "2025-07",
-    "2025-08",
-    "2025-09",
-    "2025-10",
-    "2025-11",
-    "2025-12",
-    "2026-01",
-    "2026-02",
-    "2026-03",
-    "2026-04",
-    "2026-05",
-    "2026-06",
-    "2026-07",
-    "2026-08",
     "2026-09",
     "2026-10",
-    "2026-11"
+    "2026-11",
+    "2026-12"
   ],
   "unavailable_current_month": [],
   "files": {
@@ -1293,7 +1262,7 @@
       "rows": 219264,
       "bytes": 6082303,
       "sha256": "d4aa7a1ac8b0aadfe4b28093256c5f38a34bd609363ef23645428ec37ddb52da",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-09-01T00:00:00",
       "max_timestamp": "2026-09-30T23:30:00",
       "null_counts": {
@@ -1319,7 +1288,7 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "EOL/2026-10.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_eolica_tm/RESTRICAO_COFF_EOLICA_2026_10.csv",
@@ -1331,7 +1300,7 @@
       "rows": 226128,
       "bytes": 6279361,
       "sha256": "7ce363377dbb40fcb10d31b03bdb6853949573c289628647705e804ee62575ba",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-10-01T00:00:00",
       "max_timestamp": "2026-10-31T23:30:00",
       "null_counts": {
@@ -1357,19 +1326,19 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "EOL/2026-11.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_eolica_tm/RESTRICAO_COFF_EOLICA_2026_11.csv",
-      "source_sha256": "fdf79b9e0380f8aa7398cf93690a06926168b9fad35f0e3f419b375d3d8256f1",
-      "source_bytes": 42472435,
-      "last_modified": "Mon, 07 Dec 2026 22:07:36 GMT",
+      "source_sha256": "26baf358428e9c6da68c3be6f26fb1e32732b208ac3cf22563dba015fc83d565",
+      "source_bytes": 42472440,
+      "last_modified": "Mon, 14 Dec 2026 22:08:48 GMT",
       "fonte": "EOL",
       "competencia": "2026-11",
       "rows": 219168,
-      "bytes": 5881889,
-      "sha256": "715d7cd4f81e4d30bb28b409f0e5688b880c48a8e30c02eb5561ed246dc5a749",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "bytes": 5886295,
+      "sha256": "30a8623ccef1b1e2de4ded91a11590d15c53656a3c1caf8f58229905c190377b",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-11-01T00:00:00",
       "max_timestamp": "2026-11-30T23:30:00",
       "null_counts": {
@@ -1395,21 +1364,21 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "EOL/2026-12.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_eolica_tm/RESTRICAO_COFF_EOLICA_2026_12.csv",
-      "source_sha256": "d22822dda92da69b894b88d32b4eda06ede4c47fe6ecea94aae213776ca5d02e",
-      "source_bytes": 8818157,
-      "last_modified": "Mon, 07 Dec 2026 22:06:50 GMT",
+      "source_sha256": "8e45b83f2416b9a9301c3adfa204d09fa40cb0cfe7ba8a66e10b869af20a1e8f",
+      "source_bytes": 18590740,
+      "last_modified": "Mon, 14 Dec 2026 22:07:46 GMT",
       "fonte": "EOL",
       "competencia": "2026-12",
-      "rows": 44016,
-      "bytes": 1379401,
-      "sha256": "ffa5f8d858183d319aeb3873432900ae861e6581703b68e38b9b394e8d70ef92",
-      "checked_at": "2026-12-07T22:48:08.220328+00:00",
+      "rows": 95472,
+      "bytes": 2776267,
+      "sha256": "9c70041e7931535429a0df8d912a98391c023b7b1e8a16180424be68c1d6d0e1",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-06T23:30:00",
+      "max_timestamp": "2026-12-13T23:30:00",
       "null_counts": {
         "id_subsistema": 0,
         "nom_subsistema": 0,
@@ -1420,20 +1389,20 @@
         "ceg": 0,
         "din_instante": 0,
         "val_geracao": 0,
-        "val_geracaolimitada": 22521,
+        "val_geracaolimitada": 55651,
         "val_disponibilidade": 0,
         "val_geracaoreferencia": 0,
-        "val_geracaoreferenciafinal": 23453,
-        "cod_razaorestricao": 22521,
-        "cod_origemrestricao": 22521,
-        "val_geracaoreferenciafinal2": 22521,
+        "val_geracaoreferenciafinal": 56489,
+        "cod_razaorestricao": 55651,
+        "cod_origemrestricao": 55651,
+        "val_geracaoreferenciafinal2": 55651,
         "val_curtailment": 0,
         "val_geracao_esperada": 0,
         "fonte": 0
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": true,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "UFV/2024-04.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_fotovoltaica_tm/RESTRICAO_COFF_FOTOVOLTAICA_2024_04.csv",
@@ -2547,7 +2516,7 @@
       "rows": 119808,
       "bytes": 1997145,
       "sha256": "7e766640026e7c7db6e7f39b0b1f065e3b99fb82cf2038006c867af7df18046b",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-09-01T00:00:00",
       "max_timestamp": "2026-09-30T23:30:00",
       "null_counts": {
@@ -2573,7 +2542,7 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "UFV/2026-10.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_fotovoltaica_tm/RESTRICAO_COFF_FOTOVOLTAICA_2026_10.csv",
@@ -2583,9 +2552,9 @@
       "fonte": "UFV",
       "competencia": "2026-10",
       "rows": 124992,
-      "bytes": 2215765,
-      "sha256": "f94f4ac79c1372d9fd101def23c963acab5656be731dc8b813e66258b641dbf9",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "bytes": 2220302,
+      "sha256": "06b417da98b2935304ea3c4cc2b52b6705622acef45511da9c8cb75528fc2127",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-10-01T00:00:00",
       "max_timestamp": "2026-10-31T23:30:00",
       "null_counts": {
@@ -2611,19 +2580,19 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "UFV/2026-11.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_fotovoltaica_tm/RESTRICAO_COFF_FOTOVOLTAICA_2026_11.csv",
       "source_sha256": "07b6c744c05cf8a1a4b341b256680467a3e89e8697f42d7d272143539e4ff767",
       "source_bytes": 20966933,
-      "last_modified": "Mon, 07 Dec 2026 22:08:12 GMT",
+      "last_modified": "Mon, 14 Dec 2026 22:08:36 GMT",
       "fonte": "UFV",
       "competencia": "2026-11",
       "rows": 120960,
-      "bytes": 2259563,
-      "sha256": "626aee92552b82f24293606844760286f55c7b0a156f5ce8359be560ff78ef9d",
-      "checked_at": "2026-12-07T22:57:17.469080+00:00",
+      "bytes": 2263967,
+      "sha256": "a84655d3ba324a4e1d04b2ab3cf7fb002e82541fc2c3ba0370038bd0c36a3799",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-11-01T00:00:00",
       "max_timestamp": "2026-11-30T23:30:00",
       "null_counts": {
@@ -2649,21 +2618,21 @@
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": false,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     },
     "UFV/2026-12.parquet": {
       "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/restricao_coff_fotovoltaica_tm/RESTRICAO_COFF_FOTOVOLTAICA_2026_12.csv",
-      "source_sha256": "88db82b5cbb1f92e2e234ca62079e968606d2fb2f7a7111572e5ecf5814c2bb4",
-      "source_bytes": 4143191,
-      "last_modified": "Mon, 07 Dec 2026 22:07:42 GMT",
+      "source_sha256": "031565daa74a39975b0a77c23a57374d8f2c90d70a41ee07f3835a7dd616d5d7",
+      "source_bytes": 9101117,
+      "last_modified": "Mon, 14 Dec 2026 22:07:58 GMT",
       "fonte": "UFV",
       "competencia": "2026-12",
-      "rows": 23904,
-      "bytes": 392577,
-      "sha256": "223e92d019b14d861ad7bdd680c4f89fdd33b24366b8bde59f9101b88e8922b7",
-      "checked_at": "2026-12-07T22:48:08.220328+00:00",
+      "rows": 52560,
+      "bytes": 817329,
+      "sha256": "4e1ccbd92b46f1f1e604d39623e0c88de86422f8b40b35a6740cb2a15faa85b3",
+      "checked_at": "2026-12-15T06:34:23.351016+00:00",
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-06T23:30:00",
+      "max_timestamp": "2026-12-13T23:30:00",
       "null_counts": {
         "id_subsistema": 0,
         "nom_subsistema": 0,
@@ -2674,20 +2643,20 @@
         "ceg": 0,
         "din_instante": 0,
         "val_geracao": 0,
-        "val_geracaolimitada": 15854,
+        "val_geracaolimitada": 36468,
         "val_disponibilidade": 0,
         "val_geracaoreferencia": 0,
-        "val_geracaoreferenciafinal": 16820,
-        "cod_razaorestricao": 15854,
-        "cod_origemrestricao": 15854,
-        "val_geracaoreferenciafinal2": 15854,
+        "val_geracaoreferenciafinal": 37528,
+        "cod_razaorestricao": 36468,
+        "cod_origemrestricao": 36468,
+        "val_geracaoreferenciafinal2": 36468,
         "val_curtailment": 0,
         "val_geracao_esperada": 0,
         "fonte": 0
       },
       "duplicate_id_timestamp_rows": 0,
       "month_in_progress": true,
-      "calculation_sha256": "7429b72074e11b53bae77bd902b915a916a3448944934bfce057b8df3101fcd5"
+      "calculation_sha256": "7db404416df15ead9eb8981a477660c87c7d60a4b690273594b42b87c8560e76"
     }
   },
   "note": "Validações estruturais; não certificam completude por usina nem ausência de revisões futuras."
