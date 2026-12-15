@@ -860,13 +860,13 @@
     },
     "2026-11": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_11.parquet",
-      "last_modified": "Sun, 06 Dec 2026 22:05:22 GMT",
+      "last_modified": "Mon, 14 Dec 2026 22:06:10 GMT",
       "path": "2026-11.parquet",
       "rows": 105456,
-      "bytes": 214072,
-      "sha256": "e9ffc11344c4ec3c94714702a2e0b8c7bad561fc729c0845f09e7b444b7098be",
-      "source_sha256": "97124e44a6fb38eaf62146f8513a23b9d56e31cf6d1e938b95364a977735fa64",
-      "source_bytes": 1005698,
+      "bytes": 214094,
+      "sha256": "1e3048b60c7601af2feb374bb86f0435a2864afcf1210481412bc726fd2d2a90",
+      "source_sha256": "a3eb982522e0d183178b09c247ee4a0520b27c898b1b6702487ccb471e10f65d",
+      "source_bytes": 1006509,
       "treatment_sha256": "52bd674d63fea0e11e864300ede0d06e811b98829db4e2222f1432b068fda85c",
       "month_in_progress": false,
       "min_timestamp": "2026-11-01T00:00:00",
@@ -885,28 +885,30 @@
     },
     "2026-12": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_12.parquet",
-      "last_modified": "Mon, 07 Dec 2026 22:04:37 GMT",
+      "last_modified": "Mon, 14 Dec 2026 22:04:54 GMT",
       "path": "2026-12.parquet",
-      "rows": 21168,
-      "bytes": 40754,
-      "sha256": "107c6551282569d0b55513e11ea54c435374c00498cf2eeb569fc4122f70a155",
-      "source_sha256": "638d2b56060a63a43c28faab6be5bea45e9899ed2072b2be7ba2d6f2cabde621",
-      "source_bytes": 228147,
-      "treatment_sha256": "6e4907023e915587306bfd1261adf256494fc8228488b8a480687ae0d52dae93",
+      "rows": 45936,
+      "bytes": 88199,
+      "sha256": "e55adfdf5f7446a2c192a24779d26a16a5cfc410d7a8117d0ef2f913360b5d71",
+      "source_sha256": "91ae6bd65180000a2e19ff342fde8457ea95281a76a80806c52c1e4a35e6d71c",
+      "source_bytes": 414184,
+      "treatment_sha256": "52bd674d63fea0e11e864300ede0d06e811b98829db4e2222f1432b068fda85c",
       "month_in_progress": true,
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-06T23:00:00",
+      "max_timestamp": "2026-12-13T23:00:00",
       "hours_by_subsystem": {
-        "N": 144,
-        "NE": 144,
-        "S": 144,
-        "SE": 144
+        "N": 312,
+        "NE": 312,
+        "S": 312,
+        "SE": 312
       },
       "has_out_of_merit_dispatch": true,
+      "null_verified_merit_above_inflexibility": 0,
+      "negative_verified_merit_above_inflexibility": 0,
       "null_verified_generation": 0,
       "null_out_of_merit_dispatch": 0
     }
   },
   "unavailable_current_month": [],
-  "updated_at": "2026-12-07T23:46:02.827827+00:00"
+  "updated_at": "2026-12-15T07:33:27.213846+00:00"
 }
