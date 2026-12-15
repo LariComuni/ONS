@@ -3580,17 +3580,17 @@
     },
     "2026-11": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/energia_vertida_turbinavel_ho/ENERGIA_VERTIDA_TURBINAVEL_2026_11.csv",
-      "last_modified": "Mon, 07 Dec 2026 22:04:56 GMT",
+      "last_modified": "Mon, 14 Dec 2026 22:05:02 GMT",
       "raw_rows": 109604,
       "dropped_rows_by_original_treatment": 0,
       "exact_duplicate_rows_removed": 0,
       "path": "2026-11.parquet",
       "competencia": "2026-11",
       "rows": 109604,
-      "bytes": 4465172,
-      "sha256": "1b99bc34fbb57b55dbb39c682b6d5725bc55523e08365597f3c1296aa2836379",
-      "source_bytes": 16857569,
-      "source_sha256": "a3a74b77492d0aa1c6457d2c8b2f30b3c5d5513e9736e734fff8671da188fc82",
+      "bytes": 4464672,
+      "sha256": "b521bf1df12be8342827586d0c486b67c1be915af43c3b69bbc5180639bd34f1",
+      "source_bytes": 16858523,
+      "source_sha256": "c1a2105b4a0e2be0f8bf93a02e919289f43e9493b2e4b126511678076e6753fa",
       "treatment_sha256": "e786fa658229f7b1854b2ca88d11c4483fdf07541f46e42c173d1b06c56a7ca1",
       "collector_sha256": "e96fbc14350c58c0f77357700bf1cd77ed6e35f91da4563a21995f7863da841e",
       "min_timestamp": "2026-11-01T00:00:00",
@@ -3681,25 +3681,25 @@
         "granularidade_origem": 0
       },
       "exact_duplicate_rows": 0,
-      "generated_at": "2026-12-07T23:15:48.466896+00:00"
+      "generated_at": "2026-12-15T07:02:18.345024+00:00"
     },
     "2026-12": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/energia_vertida_turbinavel_ho/ENERGIA_VERTIDA_TURBINAVEL_2026_12.csv",
-      "last_modified": "Mon, 07 Dec 2026 22:04:28 GMT",
-      "raw_rows": 18264,
+      "last_modified": "Mon, 14 Dec 2026 22:04:25 GMT",
+      "raw_rows": 43800,
       "dropped_rows_by_original_treatment": 0,
       "exact_duplicate_rows_removed": 0,
       "path": "2026-12.parquet",
       "competencia": "2026-12",
-      "rows": 18264,
-      "bytes": 693764,
-      "sha256": "659ed320e1e3c6e456ae69de45dd9b5df6392dade2feded4a37efea8079e29a0",
-      "source_bytes": 2798254,
-      "source_sha256": "4f115233ad3d6c79cb57f57344cfdd6efcc86ff7397407e95be2fde08b348de1",
+      "rows": 43800,
+      "bytes": 1741616,
+      "sha256": "5a582bb985f0452bd8af4003a74ddb51dfbfd33a24e70570ff534c0e7df3d49a",
+      "source_bytes": 6705545,
+      "source_sha256": "7de26961db1d7954a4c9e3944c8b493df7547ed2462a3e0e7d88a3de0a2f41ef",
       "treatment_sha256": "e786fa658229f7b1854b2ca88d11c4483fdf07541f46e42c173d1b06c56a7ca1",
       "collector_sha256": "e96fbc14350c58c0f77357700bf1cd77ed6e35f91da4563a21995f7863da841e",
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-06T23:00:00",
+      "max_timestamp": "2026-12-13T23:00:00",
       "month_in_progress": true,
       "columns": [
         "id_subsistema",
@@ -3786,10 +3786,10 @@
         "granularidade_origem": 0
       },
       "exact_duplicate_rows": 0,
-      "generated_at": "2026-12-07T23:15:48.988831+00:00"
+      "generated_at": "2026-12-15T07:02:19.364507+00:00"
     }
   },
   "unavailable_current_month": [],
   "note": "Tratamento original preservado; ausência não é zero. Cobertura estrutural não certifica completude por usina.",
-  "updated_at": "2026-12-07T23:15:48.988851+00:00"
+  "updated_at": "2026-12-15T07:02:19.364547+00:00"
 }
