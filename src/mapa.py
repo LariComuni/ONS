@@ -3339,8 +3339,8 @@ def adicionar_graficos_series_painel(
                         data: normalizarSerie(
                             item.avg_curtailment
                         ),
-                        borderColor: "#d97706",
-                        backgroundColor: "#d97706",
+                        borderColor: "#ff7f50",
+                        backgroundColor: "#ff7f50",
                         stack: "geracao_e_curtailment",
                         fill: "-1",
                         borderWidth: 2,
