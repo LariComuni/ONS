@@ -2680,7 +2680,7 @@ def adicionar_graficos_series_painel(
             const cores = {
                 CNF: "#9467bd",
                 ENE: "#d62728",
-                REL: "#ff7f0e",
+                REL: "#ffb000",
                 SEM_CODIGO: "#7f7f7f"
             };
 
@@ -3339,8 +3339,8 @@ def adicionar_graficos_series_painel(
                         data: normalizarSerie(
                             item.avg_curtailment
                         ),
-                        borderColor: "#ffb000",
-                        backgroundColor: "#ffb000",
+                        borderColor: "#ff7f0e",
+                        backgroundColor: "#ff7f0e",
                         stack: "geracao_e_curtailment",
                         fill: "-1",
                         borderWidth: 2,
