@@ -2709,7 +2709,7 @@ def adicionar_graficos_series_painel(
                         label: codigo,
                         data: serie,
                         borderColor: cores[codigo],
-                        backgroundColor: cores[codigo] + "60",
+                        backgroundColor: cores[codigo],
                         fill: "stack",
                         borderWidth: 1.5,
                         pointRadius: 1.5,
@@ -3325,7 +3325,7 @@ def adicionar_graficos_series_painel(
                             item.avg_geracao
                         ),
                         borderColor: "#1f77b4",
-                        backgroundColor: "#1f77b460",
+                        backgroundColor: "#1f77b4",
                         stack: "geracao_e_curtailment",
                         fill: "origin",
                         borderWidth: 2,
@@ -3340,7 +3340,7 @@ def adicionar_graficos_series_painel(
                             item.avg_curtailment
                         ),
                         borderColor: "#d62728",
-                        backgroundColor: "#d6272860",
+                        backgroundColor: "#d62728",
                         stack: "geracao_e_curtailment",
                         fill: "-1",
                         borderWidth: 2,
