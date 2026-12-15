@@ -2643,6 +2643,7 @@ def adicionar_graficos_series_painel(
                                 }
                             },
                             y: {
+                                stacked: true,
                                 beginAtZero: true,
                                 title: {
                                     display: true,
@@ -2708,8 +2709,8 @@ def adicionar_graficos_series_painel(
                         label: codigo,
                         data: serie,
                         borderColor: cores[codigo],
-                        backgroundColor: cores[codigo] + "40",
-                        fill: "origin",
+                        backgroundColor: cores[codigo] + "60",
+                        fill: "stack",
                         borderWidth: 1.5,
                         pointRadius: 1.5,
                         pointHoverRadius: 4,
@@ -2780,6 +2781,7 @@ def adicionar_graficos_series_painel(
                                 }
                             },
                             y: {
+                                stacked: true,
                                 beginAtZero: true,
                                 title: {
                                     display: true,
@@ -3323,7 +3325,8 @@ def adicionar_graficos_series_painel(
                             item.avg_geracao
                         ),
                         borderColor: "#1f77b4",
-                        backgroundColor: "#1f77b440",
+                        backgroundColor: "#1f77b460",
+                        stack: "geracao_e_curtailment",
                         fill: "origin",
                         borderWidth: 2,
                         pointRadius: 1.5,
@@ -3337,8 +3340,9 @@ def adicionar_graficos_series_painel(
                             item.avg_curtailment
                         ),
                         borderColor: "#d62728",
-                        backgroundColor: "#d6272840",
-                        fill: "origin",
+                        backgroundColor: "#d6272860",
+                        stack: "geracao_e_curtailment",
+                        fill: "-1",
                         borderWidth: 2,
                         pointRadius: 1.5,
                         pointHoverRadius: 4,
@@ -3351,8 +3355,10 @@ def adicionar_graficos_series_painel(
                             item.avg_geracao_esperada
                         ),
                         borderColor: "#2ca02c",
-                        backgroundColor: "#2ca02c40",
-                        fill: "origin",
+                        backgroundColor: "#2ca02c",
+                        stack: "referencia",
+                        order: -1,
+                        fill: false,
                         borderWidth: 2,
                         pointRadius: 1.5,
                         pointHoverRadius: 4,
