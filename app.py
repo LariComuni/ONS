@@ -8286,7 +8286,7 @@ html_navbar = (
     '<div class="sin-navbar">'
     '<div class="sin-navbar-marca">'
     '<span class="sin-navbar-icone" aria-hidden="true">'
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="486 0 511 766" width="30" height="30" focusable="false"><path fill="#75B7FF" d="M500 539 717 323V138L500 354Z M767 629 983 412V227L767 444Z"/><path fill="#fff" d="M515 554 717 755V570L608 461Z M767 11V196L876 305 968 213Z M773 255 668 413H728L709 517 815 359H755Z"/></svg>'
+    '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAABIBAMAAABCXWsYAAAAMFBMVEX///90tP////90t/+AgP////91tv////91tv////////////91t/91t/91t/90tv96xjq2AAAAEHRSTlNeHyxYAgD+/q60k8aS0BRvEbM6igAAAgpJREFUeNp11D2r01AYwPF/H89taQbtN7C4ONylm3CH0s014AvGqbtL/BIODppBCBSHIuJyoQi9IA5CCSIiDnfp5nAnoYOD08WbtDqc1ySmS3P658fTnqSn94D/v6S2et8V3nWFat4R+NIVPGkET5rBkWZwpBUsaQVL2sGQdjAkCIsa8WG4qxEfXma1KdIGmkgbaCI1YPfjsw8a3DOrw8wGM6GcmDK2wU5Y6ze13OhQ2a9kyEmUXjsG+PYL6F0CP24A6tPrrwJQfXSPTznRQM/4bn9DBmtQy1x/3aEFagTlhJMo1cH96NUcWKtlrrfE71I6BsrnUaqDA4oJQJzrbXdgsFIARKkODjxMDwDk+tY60H/FpQfIlQXJiuj09NwAeo+uG7C7BfDi8QCAm+4OJgpA4rzxiPazFUBlJviQkAJkFtgZ/V35hGojPwfmczsj4WixiKksGMyVmQCwPF/8NuFpKgYAjOS2BQM9XAM2VeaADkkJsCfzAAH62d0YOEjsAQIk6mILUAUAgWE2ZR/DMJgAAs/UBWyhFwcAYTifAvuYMgSIBrAlnADyZz4FTUKAKA08uWO33W68IeXMhitzZciZv1FvzeXfECB4EgIET0KAUCNn9cPyjV0dz+qhGpvV/eaBXJjVqBkcaR3hRVdoE7tTRVdoEfc3KLpCk/jDsugKDRIcyB+6wlEt/AOjAZ5xrXA6+AAAAABJRU5ErkJggg==" alt="" width="20" height="30" style="display:block;width:20px;height:30px;object-fit:contain;">'
     '</span>'
     '<span class="sin-navbar-nome">'
     'SINmulator'
