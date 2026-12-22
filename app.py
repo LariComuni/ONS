@@ -8286,7 +8286,7 @@ html_navbar = (
     '<div class="sin-navbar">'
     '<div class="sin-navbar-marca">'
     '<span class="sin-navbar-icone" aria-hidden="true">'
-    '&#9889;&#65038;'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="486 0 511 766" width="30" height="30" focusable="false"><path fill="#75B7FF" d="M500 539 717 323V138L500 354Z M767 629 983 412V227L767 444Z"/><path fill="#fff" d="M515 554 717 755V570L608 461Z M767 11V196L876 305 968 213Z M773 255 668 413H728L709 517 815 359H755Z"/></svg>'
     '</span>'
     '<span class="sin-navbar-nome">'
     'SINmulator'
