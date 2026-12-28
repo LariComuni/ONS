@@ -3685,21 +3685,21 @@
     },
     "2026-12": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/energia_vertida_turbinavel_ho/ENERGIA_VERTIDA_TURBINAVEL_2026_12.csv",
-      "last_modified": "Mon, 21 Dec 2026 15:04:08 GMT",
-      "raw_rows": 69384,
+      "last_modified": "Mon, 28 Dec 2026 15:04:23 GMT",
+      "raw_rows": 95088,
       "dropped_rows_by_original_treatment": 0,
       "exact_duplicate_rows_removed": 0,
       "path": "2026-12.parquet",
       "competencia": "2026-12",
-      "rows": 69384,
-      "bytes": 2847923,
-      "sha256": "d7ee2fb99f6b9ccc910870bac58bf6077e0494eeaed9649c5007204b201b59c6",
-      "source_bytes": 10666406,
-      "source_sha256": "8125455c216bcbca7d2acbb8093499de51787a5bcc07d4564dd1ad031c6534c3",
+      "rows": 95088,
+      "bytes": 3893022,
+      "sha256": "ef8e022784ea99970653f13df065031734e2d67f2dc56053d40b2f521add7398",
+      "source_bytes": 14602175,
+      "source_sha256": "11618b3ee341402bc824d0c11cacb3d1b2e47fa7aa1855744d072278a289b65c",
       "treatment_sha256": "e786fa658229f7b1854b2ca88d11c4483fdf07541f46e42c173d1b06c56a7ca1",
       "collector_sha256": "e96fbc14350c58c0f77357700bf1cd77ed6e35f91da4563a21995f7863da841e",
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-19T23:00:00",
+      "max_timestamp": "2026-12-26T23:00:00",
       "month_in_progress": true,
       "columns": [
         "id_subsistema",
@@ -3786,10 +3786,10 @@
         "granularidade_origem": 0
       },
       "exact_duplicate_rows": 0,
-      "generated_at": "2026-12-21T19:25:24.929130+00:00"
+      "generated_at": "2026-12-28T20:18:41.472798+00:00"
     }
   },
   "unavailable_current_month": [],
   "note": "Tratamento original preservado; ausência não é zero. Cobertura estrutural não certifica completude por usina.",
-  "updated_at": "2026-12-21T19:25:24.929165+00:00"
+  "updated_at": "2026-12-28T20:18:41.472832+00:00"
 }
