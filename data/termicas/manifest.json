@@ -860,13 +860,13 @@
     },
     "2026-11": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_11.parquet",
-      "last_modified": "Mon, 21 Dec 2026 15:05:44 GMT",
+      "last_modified": "Mon, 28 Dec 2026 15:05:39 GMT",
       "path": "2026-11.parquet",
       "rows": 105456,
       "bytes": 214094,
       "sha256": "1e3048b60c7601af2feb374bb86f0435a2864afcf1210481412bc726fd2d2a90",
-      "source_sha256": "41664f5df5f5adc1d91cf81dbfbbd7611d8df5b9efe48a0d0c91b056ef44c44b",
-      "source_bytes": 1006567,
+      "source_sha256": "5bcd0b77f9bb57c71f6291bad9a0bc9816f9f7bf662d3c1d0cab42fd2eb7dd55",
+      "source_bytes": 1006568,
       "treatment_sha256": "52bd674d63fea0e11e864300ede0d06e811b98829db4e2222f1432b068fda85c",
       "month_in_progress": false,
       "min_timestamp": "2026-11-01T00:00:00",
@@ -885,22 +885,22 @@
     },
     "2026-12": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_12.parquet",
-      "last_modified": "Mon, 21 Dec 2026 15:04:23 GMT",
+      "last_modified": "Mon, 28 Dec 2026 15:04:09 GMT",
       "path": "2026-12.parquet",
-      "rows": 70800,
-      "bytes": 135340,
-      "sha256": "376008874ac70e17300f745bac395db63694654164e069699470246ea9e45ef0",
-      "source_sha256": "2b2a80f3332a5b805c784350c0a24c9c8afcb4aea8fe1e19fa9649c3e2065292",
-      "source_bytes": 646376,
+      "rows": 85008,
+      "bytes": 158596,
+      "sha256": "f1bfeea0949c9077c8df74431d6cebf255e61099a0c827b8e6ba119460d83adb",
+      "source_sha256": "346bcef379016b190409ed0d79c7d5d3fdf10e1d79e2331ec00fa10dfb062e76",
+      "source_bytes": 763121,
       "treatment_sha256": "52bd674d63fea0e11e864300ede0d06e811b98829db4e2222f1432b068fda85c",
       "month_in_progress": true,
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-20T23:00:00",
+      "max_timestamp": "2026-12-25T23:00:00",
       "hours_by_subsystem": {
-        "N": 480,
-        "NE": 480,
-        "S": 480,
-        "SE": 480
+        "N": 576,
+        "NE": 576,
+        "S": 576,
+        "SE": 576
       },
       "has_out_of_merit_dispatch": true,
       "null_verified_merit_above_inflexibility": 0,
@@ -910,5 +910,5 @@
     }
   },
   "unavailable_current_month": [],
-  "updated_at": "2026-12-21T19:46:31.499256+00:00"
+  "updated_at": "2026-12-28T20:44:34.201484+00:00"
 }
