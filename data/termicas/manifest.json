@@ -885,22 +885,22 @@
     },
     "2026-12": {
       "source_url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/geracao_termica_despacho_2_ho/GERACAO_TERMICA_DESPACHO-2_2026_12.parquet",
-      "last_modified": "Mon, 28 Dec 2026 15:04:09 GMT",
+      "last_modified": "Fri, 01 Jan 2027 22:04:43 GMT",
       "path": "2026-12.parquet",
-      "rows": 85008,
-      "bytes": 158596,
-      "sha256": "f1bfeea0949c9077c8df74431d6cebf255e61099a0c827b8e6ba119460d83adb",
-      "source_sha256": "346bcef379016b190409ed0d79c7d5d3fdf10e1d79e2331ec00fa10dfb062e76",
-      "source_bytes": 763121,
+      "rows": 109872,
+      "bytes": 200865,
+      "sha256": "66247e1986b6fcffc2981cc562a11210d998d3220b96d5f0fd724f3956641e49",
+      "source_sha256": "7caec7d8b6effefb00d98f4c9b0813a37424fc2b491f08adf8ed8117423675b3",
+      "source_bytes": 956753,
       "treatment_sha256": "52bd674d63fea0e11e864300ede0d06e811b98829db4e2222f1432b068fda85c",
-      "month_in_progress": true,
+      "month_in_progress": false,
       "min_timestamp": "2026-12-01T00:00:00",
-      "max_timestamp": "2026-12-25T23:00:00",
+      "max_timestamp": "2026-12-31T23:00:00",
       "hours_by_subsystem": {
-        "N": 576,
-        "NE": 576,
-        "S": 576,
-        "SE": 576
+        "N": 744,
+        "NE": 744,
+        "S": 744,
+        "SE": 744
       },
       "has_out_of_merit_dispatch": true,
       "null_verified_merit_above_inflexibility": 0,
@@ -910,5 +910,5 @@
     }
   },
   "unavailable_current_month": [],
-  "updated_at": "2026-12-28T20:44:34.201484+00:00"
+  "updated_at": "2027-01-02T01:33:46.142044+00:00"
 }
